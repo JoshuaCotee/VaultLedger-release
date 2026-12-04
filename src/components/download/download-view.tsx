@@ -28,7 +28,7 @@ export function DownloadView() {
             View releases and file checksums
           </a>
         </Button>
-        <p className="hint">Windows 10/11 · 64-bit · Version 1.0.0</p>
+        <p className="hint">Windows 10/11 · 64-bit · Version 1.0.1</p>
         <SupportButton />
         <DeveloperButton />
       </div>

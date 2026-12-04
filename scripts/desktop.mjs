@@ -41,5 +41,20 @@ if (command === 'web-build' || command === 'dev-ui') {
       },
     },
   );
-  child.on('exit', (code) => (process.exitCode = code || 0));
+  child.on('error', (error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+  child.on('exit', async (code) => {
+    process.exitCode = code === 0 ? 0 : code || 1;
+    if (code === 0 && command === 'build') {
+      try {
+        const { buildInstaller } = await import('./build-installer.mjs');
+        await buildInstaller(root);
+      } catch (error) {
+        console.error(error.message);
+        process.exitCode = 1;
+      }
+    }
+  });
 } else throw new Error('Usage: node scripts/desktop.mjs build|dev|web-build|dev-ui');

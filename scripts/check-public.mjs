@@ -17,7 +17,7 @@ const blockedPath =
 for (const path of tracked) {
   assert.ok(!blockedPath.test(path), `Private or generated file is tracked: ${path}`);
   if (
-    !/\.(?:tsx?|mjs|json|md|rs|toml|yml|css|html)$/.test(path) ||
+    !/\.(?:tsx?|mjs|json|md|rs|toml|yml|css|html|cs|xaml|manifest)$/.test(path) ||
     path === 'scripts/check-public.mjs'
   )
     continue;

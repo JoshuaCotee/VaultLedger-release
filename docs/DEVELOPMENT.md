@@ -8,7 +8,11 @@ npm run desktop:dev
 npm run desktop:build
 ```
 
-The NSIS installer is generated in `desktop/src-tauri/target/release/bundle/nsis/`. All frontend scripts, fonts, icons and styles are local build assets. Production CSP permits only local resources and Tauri IPC; external donation/download navigation uses a restricted OS opener.
+The branded installer and checksum are generated in `artifacts/`. A small WPF shell uses Windows' built-in .NET Framework, verifies its embedded NSIS payload, and runs it silently after the user chooses an installation folder. It needs no WebView2 to show setup. The underlying NSIS package remains in `desktop/src-tauri/target/release/bundle/nsis/`; distribute the branded `artifacts/VaultLedger-Windows-x64-Setup.exe`.
+
+`installer/` contains the interface, folder picker and installation engine. `--verify` checks the embedded payload and interface without installing; `--silent` updates the default or previously registered installation without a window. Running the app during an update is rejected. Progress is animated while installation runs, and completion appears only after the installed version is verified.
+
+All frontend scripts, fonts, icons and styles are local build assets. Production CSP permits only local resources and Tauri IPC; external donation/download navigation uses a restricted OS opener.
 
 ## Checks
 
