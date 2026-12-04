@@ -2,8 +2,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Width="600" Height="470" WindowStyle="None" ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen" Background="#F3F2EC"
-        FontFamily="Segoe UI" Foreground="#1C322B">
+        FontFamily="Segoe UI" Foreground="#1C322B" UseLayoutRounding="True"
+        SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
+    <Style TargetType="TextBlock">
+      <Setter Property="Padding" Value="0,1,0,2"/>
+    </Style>
     <Style TargetType="Button">
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FontSize" Value="14"/>
@@ -11,6 +15,9 @@
       <Setter Property="Foreground" Value="#F8FAF6"/>
       <Setter Property="Background" Value="#245C49"/>
       <Setter Property="Padding" Value="20,12"/>
+      <Setter Property="MinHeight" Value="44"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="2"/>
       <Setter Property="Template">
@@ -18,7 +25,8 @@
           <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="7"
                   BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                   Padding="{TemplateBinding Padding}">
-            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.88"/></Trigger>
@@ -36,19 +44,26 @@
       <Grid x:Name="TitleArea" Background="Transparent">
         <TextBlock x:Name="Edition" FontSize="11" Foreground="#6D7A71" VerticalAlignment="Center" Margin="24,0,60,0"/>
         <Button x:Name="CloseButton" AutomationProperties.Name="Close installer" HorizontalAlignment="Right"
-                Background="Transparent" Foreground="#4C6054" Padding="12" Width="42" Height="36" Margin="0,0,10,0">
-          <Path Data="M1,1 L11,11 M11,1 L1,11" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" Width="12" Height="12"/>
+                Background="Transparent" Foreground="#4C6054" Padding="0" BorderThickness="0"
+                Width="36" Height="36" MinHeight="36" VerticalAlignment="Center" Margin="0,0,14,0">
+          <Viewbox Width="18" Height="18">
+            <Canvas Width="24" Height="24">
+              <Path Data="M6,6 L18,18 M18,6 L6,18"
+                    Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                    StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            </Canvas>
+          </Viewbox>
         </Button>
       </Grid>
       <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="30,0,30,28">
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-          <Viewbox Width="43" Height="48" Margin="0,4,14,0">
+          <Viewbox Width="43" Height="48" VerticalAlignment="Center" Margin="0,0,14,0">
             <Grid Width="48" Height="48">
               <Path Data="M24,3 L6,11 L6,25 C6,35 24,45 24,45 C24,45 42,35 42,25 L42,11 Z" Stroke="#2B7357" StrokeThickness="3" Fill="Transparent"/>
               <Path Data="M15,24 L21,30 L33,17" Stroke="#2B7357" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
             </Grid>
           </Viewbox>
-          <TextBlock Text="VaultLedger" FontSize="43" FontWeight="SemiBold"/>
+          <TextBlock Text="VaultLedger" FontSize="43" FontWeight="SemiBold" LineHeight="60" LineStackingStrategy="BlockLineHeight"/>
         </StackPanel>
         <TextBlock x:Name="Message" Text="Your private ledger, on your PC." FontSize="16" Foreground="#6D7A71"
                    HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="450" Margin="0,19,0,0"/>
@@ -58,9 +73,10 @@
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
             <TextBlock Text="Install location" FontSize="11" Foreground="#6D7A71"/>
-            <TextBlock x:Name="Location" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+            <TextBlock x:Name="Location" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
           </StackPanel>
-          <Button x:Name="ChangeButton" Grid.Column="1" Content="Change" Background="#E3E8DF" Foreground="#245C49" Padding="12,8"/>
+          <Button x:Name="ChangeButton" Grid.Column="1" Content="Change" Background="#E3E8DF" Foreground="#245C49"
+                  Padding="12,6" MinHeight="36" VerticalAlignment="Center"/>
         </Grid>
         <TextBlock x:Name="Status" Visibility="Collapsed" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,14"/>
         <Border x:Name="ProgressTrack" Visibility="Collapsed" Height="4" Background="#D3D9CF" CornerRadius="2" ClipToBounds="True" Margin="0,0,0,22">
