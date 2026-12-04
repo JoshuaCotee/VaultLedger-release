@@ -1,0 +1,220 @@
+'use client';
+import { useState } from 'react';
+import { useForm, useWatch, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from '@/lib/validation';
+import { toast } from 'sonner';
+import { Save } from 'lucide-react';
+import { accountSchema, emptyBank, type Account } from '@/lib/ledger/model';
+import { emptyProvider, type ProviderType } from '@/lib/ledger/providers';
+import { ProviderPicker } from './provider-mark';
+import { ProviderControls, WalletDetails } from './provider-fields';
+import { CurrencySelect } from '../ui/currency-select';
+import { AmountInput } from '../ui/amount-input';
+import { parseMoney, decimalMoney } from '@/lib/ledger/calculate';
+import { useVault } from '../vault/context';
+import { Modal, Field, Input, Select, Textarea, Spinner, DiscardButton } from '../ui/controls';
+import { Button } from '../ui/button';
+const schema = accountSchema
+  .omit({ openingBalance: true, archived: true, provider: true })
+  .extend({ opening: z.string().min(1) });
+type Values = z.infer<typeof schema>;
+export function AccountForm({
+  open,
+  onOpenChange,
+  account,
+}: {
+  open: boolean;
+  onOpenChange: (value: boolean) => void;
+  account?: Account;
+}) {
+  return (
+    <Modal
+      confirmDiscard
+      open={open}
+      onOpenChange={onOpenChange}
+      title={account ? 'Edit account' : 'New account'}
+      wide
+    >
+      <AccountSetup account={account} onDone={() => onOpenChange(false)} />
+    </Modal>
+  );
+}
+function AccountSetup({ account, onDone }: { account?: Account; onDone: () => void }) {
+  const [type, setType] = useState<ProviderType | null>(
+    account?.provider?.type || (account ? 'bank' : null),
+  );
+  if (!type)
+    return (
+      <div className="modal-body">
+        <p className="picker-heading">Choose an account type</p>
+        <ProviderPicker onSelect={setType} />
+      </div>
+    );
+  return <AccountFields account={account} type={type} onDone={onDone} />;
+}
+function AccountFields({
+  account,
+  type,
+  onDone,
+}: {
+  account?: Account;
+  type: ProviderType;
+  onDone: () => void;
+}) {
+  const vault = useVault(),
+    [tab, setTab] = useState('profile'),
+    [busy, setBusy] = useState(false),
+    [provider, setProvider] = useState(account?.provider || emptyProvider(type));
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: account?.name || '',
+      currency: account?.currency || vault.preferences?.currency || 'USD',
+      opening: account ? decimalMoney(account.openingBalance, account.currency) : '0',
+      color: account?.color || 'slate',
+      icon: account?.icon || 'bank',
+      bank: account?.bank || { ...emptyBank },
+    },
+  });
+  const currency = useWatch({ control: form.control, name: 'currency' }),
+    hasTransactions = !!account && vault.transactions.some((t) => t.accountId === account.id);
+  async function submit(values: Values) {
+    setBusy(true);
+    try {
+      const { opening, ...data } = values;
+      await vault.saveAccount(
+        {
+          ...data,
+          provider,
+          openingBalance: parseMoney(opening, currency, true),
+          archived: account?.archived || false,
+        },
+        account,
+      );
+      toast.success('Account saved');
+      onDone();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to save.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const bankFields = [
+    ['name', 'Bank name'],
+    ['holder', 'Account holder'],
+    ['title', 'Account title'],
+    ['number', 'Account number'],
+    ['iban', 'IBAN'],
+    ['branch', 'Branch'],
+    ['code', 'Routing / SWIFT code'],
+    ['type', 'Account type'],
+  ] as const;
+  return (
+    <form
+      onSubmit={form.handleSubmit(submit, () => {
+        setTab('profile');
+        toast.error('Check the required fields.');
+      })}
+    >
+      <div className="modal-tabs">
+        <button
+          type="button"
+          className={tab === 'profile' ? 'active' : ''}
+          onClick={() => setTab('profile')}
+        >
+          Account
+        </button>
+        <button
+          type="button"
+          className={tab === 'details' ? 'active' : ''}
+          onClick={() => setTab('details')}
+        >
+          Details
+        </button>
+      </div>
+      <div className="modal-body">
+        <div className="form-grid" hidden={tab !== 'profile'}>
+          <Field label="Account name" error={form.formState.errors.name?.message}>
+            <Input {...form.register('name')} placeholder="e.g. Everyday savings" maxLength={100} />
+          </Field>
+          <Field label="Currency">
+            <Controller
+              control={form.control}
+              name="currency"
+              render={({ field }) => (
+                <CurrencySelect
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  disabled={hasTransactions}
+                />
+              )}
+            />
+          </Field>
+          <ProviderControls value={provider} onChange={setProvider} />
+          <Field
+            label={`Opening balance (${currency})`}
+            error={form.formState.errors.opening?.message}
+            hint={hasTransactions ? 'Use reconciliation to change the balance.' : undefined}
+          >
+            <Controller
+              control={form.control}
+              name="opening"
+              render={({ field }) => (
+                <AmountInput
+                  {...field}
+                  currency={currency}
+                  disabled={hasTransactions}
+                  allowNegative
+                />
+              )}
+            />
+          </Field>
+          <Field label="Color">
+            <Controller
+              control={form.control}
+              name="color"
+              render={({ field }) => (
+                <Select {...field}>
+                  {['slate', 'blue', 'emerald', 'violet', 'amber'].map((c) => (
+                    <option key={c} value={c}>
+                      {c[0].toUpperCase() + c.slice(1)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            />
+          </Field>
+        </div>
+        <div hidden={tab !== 'details'}>
+          {provider.type === 'bank' ? (
+            <div className="form-grid">
+              {bankFields.map(([name, label]) => (
+                <Field key={name} label={label}>
+                  <Input
+                    {...form.register(`bank.${name}`)}
+                    maxLength={name === 'number' || name === 'iban' ? 100 : 120}
+                    autoComplete="off"
+                  />
+                </Field>
+              ))}
+              <div className="span-2">
+                <Field label="Notes">
+                  <Textarea {...form.register('bank.notes')} rows={3} maxLength={3000} />
+                </Field>
+              </div>
+            </div>
+          ) : (
+            <WalletDetails value={provider} onChange={setProvider} />
+          )}
+        </div>
+      </div>
+      <footer className="modal-footer">
+        <DiscardButton onDiscard={onDone} disabled={busy} />
+        <Button disabled={busy || vault.working}>
+          {busy ? <Spinner /> : <Save size={16} />}Save account
+        </Button>
+      </footer>
+    </form>
+  );
+}

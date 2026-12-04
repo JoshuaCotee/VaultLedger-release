@@ -1,0 +1,347 @@
+'use client';
+import { useState, useMemo } from 'react';
+import {
+  useTable,
+  tableFeatures,
+  rowSortingFeature,
+  rowPaginationFeature,
+  createSortedRowModel,
+  createPaginatedRowModel,
+  sortFn_text,
+  flexRender,
+  type ColumnDef,
+  type SortingState,
+} from '@tanstack/react-table';
+import {
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Pencil,
+  Trash2,
+  ReceiptText,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import type { Transaction, Account } from '@/lib/ledger/model';
+import { formatMoney } from '@/lib/ledger/calculate';
+import { dateLabel } from '@/lib/utils';
+import { Button } from '../ui/button';
+import { Badge, Confirm, Empty, Modal } from '../ui/controls';
+import { TransactionForm } from './transaction-form';
+import { useVault } from '@/components/vault/context';
+const features = tableFeatures({
+  rowSortingFeature,
+  rowPaginationFeature,
+  sortedRowModel: createSortedRowModel(),
+  paginatedRowModel: createPaginatedRowModel(),
+  sortFns: { text: sortFn_text },
+});
+function accountMoney(value: string | bigint, currency?: string) {
+  return currency ? formatMoney(value, currency) : '—';
+}
+export type LedgerRow = Transaction & { runningBalance?: string };
+export function TransactionTable({
+  rows,
+  accounts,
+  readOnly = false,
+  showBalance = false,
+  onDelete,
+}: {
+  rows: LedgerRow[];
+  accounts: Account[];
+  readOnly?: boolean;
+  showBalance?: boolean;
+  onDelete?: (t: Transaction) => Promise<void>;
+}) {
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'date', desc: true }]),
+    [edit, setEdit] = useState<Transaction>(),
+    [detail, setDetail] = useState<Transaction>();
+  const columns = useMemo<ColumnDef<typeof features, LedgerRow>[]>(
+    () => [
+      {
+        accessorKey: 'date',
+        header: 'Date',
+        cell: (c) => <span className="date-cell">{dateLabel(c.row.original.date)}</span>,
+      },
+      {
+        accessorKey: 'description',
+        header: 'Description',
+        cell: (c) => (
+          <div className="transaction-description">
+            <strong>{c.row.original.description}</strong>
+            <span>
+              {!showBalance
+                ? accounts.find((a) => a.id === c.row.original.accountId)?.name
+                : c.row.original.reference || '—'}
+            </span>
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'type',
+        header: 'Type',
+        cell: (c) => (
+          <Badge tone={c.row.original.type}>
+            {c.row.original.type === 'adjustment'
+              ? 'Adjustment'
+              : c.row.original.type === 'credit'
+                ? 'Credit'
+                : 'Debit'}
+          </Badge>
+        ),
+      },
+      {
+        id: 'credit',
+        header: 'Credit',
+        cell: (c) => {
+          const t = c.row.original,
+            a = accounts.find((a) => a.id === t.accountId);
+          return (
+            <span className="money credit-text">
+              {t.type === 'credit' || (t.type === 'adjustment' && BigInt(t.amount) > 0n)
+                ? accountMoney(t.amount, a?.currency)
+                : '—'}
+            </span>
+          );
+        },
+      },
+      {
+        id: 'debit',
+        header: 'Debit',
+        cell: (c) => {
+          const t = c.row.original,
+            a = accounts.find((a) => a.id === t.accountId);
+          return (
+            <span className="money">
+              {t.type === 'debit' || (t.type === 'adjustment' && BigInt(t.amount) < 0n)
+                ? accountMoney(BigInt(t.amount) < 0n ? -BigInt(t.amount) : t.amount, a?.currency)
+                : '—'}
+            </span>
+          );
+        },
+      },
+      ...(showBalance
+        ? [
+            {
+              id: 'balance',
+              header: 'Balance',
+              cell: (c: { row: { original: LedgerRow } }) => (
+                <span className="money">
+                  {accountMoney(
+                    c.row.original.runningBalance || '0',
+                    accounts.find((a) => a.id === c.row.original.accountId)?.currency,
+                  )}
+                </span>
+              ),
+            } as ColumnDef<typeof features, LedgerRow>,
+          ]
+        : []),
+      ...(!readOnly
+        ? [
+            {
+              id: 'actions',
+              header: '',
+              cell: (c: { row: { original: LedgerRow } }) => (
+                <div className="row-actions">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`View ${c.row.original.description}`}
+                    onClick={() => setDetail(c.row.original)}
+                  >
+                    <Eye size={16} />
+                  </Button>
+                  {c.row.original.type !== 'adjustment' &&
+                    !accounts.find((a) => a.id === c.row.original.accountId)?.archived && (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Edit ${c.row.original.description}`}
+                          onClick={() => setEdit(c.row.original)}
+                        >
+                          <Pencil size={15} />
+                        </Button>
+                        {onDelete && (
+                          <Confirm
+                            title="Delete transaction?"
+                            description="This entry will be removed and running balances will be recalculated. An encrypted audit record will be retained."
+                            onConfirm={async () => {
+                              try {
+                                await onDelete(c.row.original);
+                                toast.success('Transaction deleted');
+                              } catch (e) {
+                                throw e;
+                              }
+                            }}
+                          >
+                            <Button
+                              variant="destructive"
+                              size="icon"
+                              aria-label={`Delete ${c.row.original.description}`}
+                            >
+                              <Trash2 size={15} />
+                            </Button>
+                          </Confirm>
+                        )}
+                      </>
+                    )}
+                </div>
+              ),
+            } as ColumnDef<typeof features, LedgerRow>,
+          ]
+        : []),
+    ],
+    [accounts, readOnly, showBalance, onDelete],
+  );
+  const table = useTable({
+    features,
+    data: rows,
+    columns,
+    defaultColumn: { sortFn: 'text' },
+    state: { sorting },
+    onSortingChange: setSorting,
+    initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
+  });
+  if (!rows.length)
+    return (
+      <Empty
+        icon={ReceiptText}
+        title="No transactions to show"
+        description="Entries matching this view will appear here."
+      />
+    );
+  return (
+    <>
+      <div className="table-scroll">
+        <table className="ledger-table">
+          <caption className="sr-only">Transaction ledger</caption>
+          <thead>
+            {table.getHeaderGroups().map((group) => (
+              <tr key={group.id}>
+                {group.headers.map((header) => (
+                  <th key={header.id} scope="col">
+                    {header.column.getCanSort() ? (
+                      <button
+                        className="table-sort"
+                        onClick={header.column.getToggleSortingHandler()}
+                      >
+                        {flexRender(header.column.columnDef.header, header.getContext())}
+                        <ArrowUpDown size={13} />
+                      </button>
+                    ) : (
+                      flexRender(header.column.columnDef.header, header.getContext())
+                    )}
+                  </th>
+                ))}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {table.getRowModel().rows.map((row) => (
+              <tr key={row.id}>
+                {row.getAllCells().map((cell) => (
+                  <td
+                    key={cell.id}
+                    data-label={
+                      typeof cell.column.columnDef.header === 'string'
+                        ? cell.column.columnDef.header
+                        : ''
+                    }
+                  >
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <footer className="table-footer">
+        <span>
+          {rows.length} transaction{rows.length !== 1 ? 's' : ''}
+        </span>
+        <div>
+          <span>
+            Page {table.state.pagination.pageIndex + 1} of {table.getPageCount()}
+          </span>
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label="Previous page"
+            disabled={!table.getCanPreviousPage()}
+            onClick={() => table.previousPage()}
+          >
+            <ChevronLeft size={16} />
+          </Button>
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label="Next page"
+            disabled={!table.getCanNextPage()}
+            onClick={() => table.nextPage()}
+          >
+            <ChevronRight size={16} />
+          </Button>
+        </div>
+      </footer>
+      {!readOnly && (
+        <TransactionForm
+          open={Boolean(edit)}
+          transaction={edit}
+          onOpenChange={(open) => {
+            if (!open) setEdit(undefined);
+          }}
+        />
+      )}
+      <Modal
+        open={Boolean(detail)}
+        onOpenChange={(open) => {
+          if (!open) setDetail(undefined);
+        }}
+        title="Transaction details"
+      >
+        <div className="detail-list">
+          {detail &&
+            Object.entries({
+              Description: detail.description,
+              Type: detail.type,
+              Amount: accountMoney(
+                detail.amount,
+                accounts.find((a) => a.id === detail.accountId)?.currency,
+              ),
+              Date: dateLabel(detail.date),
+              Reference: detail.reference || '—',
+              Notes: detail.notes || '—',
+              'Transaction ID': detail.id,
+              Created: new Date(detail.createdAt).toLocaleString('en-US'),
+              Modified: new Date(detail.updatedAt).toLocaleString('en-US'),
+              ...(detail.reconciliation
+                ? {
+                    'Previous balance': accountMoney(
+                      detail.reconciliation.previousBalance,
+                      accounts.find((a) => a.id === detail.accountId)?.currency,
+                    ),
+                    'Reconciled balance': accountMoney(
+                      detail.reconciliation.newBalance,
+                      accounts.find((a) => a.id === detail.accountId)?.currency,
+                    ),
+                  }
+                : {}),
+            }).map(([label, value]) => (
+              <div className="detail-row" key={label}>
+                <span>{label}</span>
+                <strong>{value}</strong>
+              </div>
+            ))}
+        </div>
+      </Modal>
+    </>
+  );
+}
+export function PrivateTransactionTable(
+  props: Omit<React.ComponentProps<typeof TransactionTable>, 'accounts' | 'onDelete'>,
+) {
+  const v = useVault();
+  return <TransactionTable {...props} accounts={v.accounts} onDelete={v.deleteTransaction} />;
+}

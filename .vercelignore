@@ -1,0 +1,13 @@
+/.env
+/.env.*
+*.key
+*.pem
+*.local
+/secrets/
+/scripts/
+/tests/
+/supabase/
+/docs/
+/.github/
+/desktop/
+/artifacts/
