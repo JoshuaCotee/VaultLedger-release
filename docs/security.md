@@ -1,14 +1,14 @@
 # Security model
 
-VaultLedger 2 is a local Windows ledger. It makes no Supabase authentication, database or synchronization requests. Website routes provide downloads and retired-link notices, with no indexing requested. Search-engine directives are not access controls.
+VaultLedger Public is a local Windows ledger. It requires no online account and makes no cloud authentication, database or synchronization requests. The optional website provides downloads, with no indexing requested. Search-engine directives are not access controls.
 
 ## Vault encryption
 
-Each new vault receives 96 bytes from the OS CSPRNG: an independent 32-byte AES record key and a 64-byte ML-KEM private seed. There are no embedded, account-derived or installation-wide shared secrets. An update retains existing vault keys. Migration preserves the original AES record key to keep existing encrypted records readable and adds a fresh ML-KEM seed.
+Each new vault receives 96 bytes from the OS CSPRNG: an independent 32-byte AES record key and a 64-byte ML-KEM private seed. There are no embedded, account-derived or installation-wide shared secrets. An update retains existing vault keys.
 
 The SQLite snapshot body uses the `VLPQ2` format: magic bytes, a 1568-byte ML-KEM-1024 encapsulation, then an authenticated AES-256-GCM message with a fresh 96-bit nonce. HKDF-SHA256 derives the AES key from the KEM shared secret, with the ciphertext hash as salt and a domain-separated vault/statement context. Owner IDs and format versions are bound through authenticated context. Every write encapsulates afresh. The RustCrypto `ml-kem` implementation supplies the standardized ML-KEM algorithm with secret zeroization enabled. This application and its composition have not been independently audited or FIPS validated.
 
-Inner account, transaction, preference and audit records retain AES-256-GCM envelopes for migration and context separation. The entire saved snapshot, including those ciphertext records and their metadata, is protected by the post-quantum outer layer. SQLite sees a profile UUID, key fingerprint, device wrapper, revision and ciphertext length; filesystem sizes and modification times remain visible.
+Inner account, transaction, preference and audit records use AES-256-GCM envelopes for context separation. The entire saved snapshot, including those ciphertext records and their metadata, is protected by the post-quantum outer layer. SQLite sees a profile UUID, key fingerprint, device wrapper, revision and ciphertext length; filesystem sizes and modification times remain visible.
 
 ## Device unlock
 
@@ -22,11 +22,11 @@ Changing a PIN requires the existing PIN; changing from/to Hello also requires W
 
 `.vlvault` backups contain the encrypted snapshot and a public fingerprint. Recovery `.key` files contain the AES key and ML-KEM private seed. Statement `.vlshare` files use independent random ML-KEM keys and a separate `.vlkey`; they exclude account bank details. Holders of both files can read and redistribute the statement indefinitely. There is no remote expiration or revocation for saved files.
 
-## Updates and retirement
+## CSV and compatibility
 
 The public app has no generic plaintext vault dump command. A user-confirmed transaction CSV export is readable and excludes bank details and keys. CSV imports are bounded, validated and previewed before an atomic save; exported text receives spreadsheet formula protection. The app opens its post-quantum SQLite database and does not create cloud-era caches or session/key files. Compatible earlier document formats are decoded into the current document structure without changing encrypted financial records, preferences or archive history. Nonempty pending-operation fields are rejected rather than silently discarded. Saving commits the upgraded document atomically.
 
-The former cloud SDK, password wrapping, authentication, synchronization and SQL tooling have been removed. Retired cloud records and credentials can be removed after local migration and a verified encrypted backup. Removing current files does not rewrite Git history or erase provider-managed backup retention.
+Public installations have an independent Windows app identity and start empty. The application does not search other applications' data folders or automatically import records.
 
 ## Boundaries
 
