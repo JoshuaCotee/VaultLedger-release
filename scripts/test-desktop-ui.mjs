@@ -70,6 +70,19 @@ try {
     if (!r.url().startsWith(origin) && !r.url().startsWith('data:')) external.push(r.url());
   });
   await page.goto(`${origin}/index.html`);
+  await page.getByRole('button', { name: 'Choose a drive or folder', exact: true }).waitFor();
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 1),
+    false,
+    'First launch fits below the integrated title bar',
+  );
+  await page.getByRole('button', { name: 'Maximize window', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore window', exact: true }).click();
+  await page.getByRole('button', { name: 'Maximize window', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Minimize window', exact: true }).click();
+  await page.waitForFunction(
+    () => localStorage.getItem('fixture.window-action') === 'plugin:window|minimize',
+  );
   await page.getByRole('button', { name: 'Choose a drive or folder', exact: true }).click();
   await page.getByRole('heading', { name: 'Create your private vault.', exact: true }).waitFor();
   assert.equal(
@@ -377,7 +390,8 @@ try {
   );
   const box = await drawer.boundingBox();
   assert.ok(Math.abs(box.x) < 0.1);
-  assert.ok(box.height >= 859);
+  assert.ok(box.height >= 819);
+  assert.ok(Math.abs(box.y - 40) < 0.1);
   assert.ok(box.width < 430);
   await page.screenshot({ path: resolve('artifacts/local-vault-drawer.png') });
   await drawer.getByRole('button', { name: 'Buy me a coffee', exact: true }).click();
@@ -423,6 +437,34 @@ try {
   assert.deepEqual(counts, [0, 0]);
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
+  await page.evaluate(() => localStorage.setItem('fixture.hello', '1'));
+  await page.reload();
+  await page.getByRole('button', { name: 'Unlock with Windows Hello', exact: true }).waitFor();
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 1920, height: 1080 },
+    { width: 430, height: 860 },
+    { width: 400, height: 600 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const metrics = await page.evaluate(() => ({
+      height: document.documentElement.scrollHeight,
+      width: document.documentElement.scrollWidth,
+      viewportHeight: innerHeight,
+      viewportWidth: innerWidth,
+    }));
+    assert.ok(
+      metrics.height <= metrics.viewportHeight + 1,
+      `Windows Hello has no unnecessary vertical scrolling at ${viewport.width}x${viewport.height}: ${JSON.stringify(metrics)}`,
+    );
+    assert.ok(
+      metrics.width <= metrics.viewportWidth + 1,
+      'Windows Hello has no horizontal overflow',
+    );
+    await page.screenshot({
+      path: resolve(`artifacts/hello-${viewport.width}x${viewport.height}.png`),
+    });
+  }
   await page.evaluate(() => localStorage.clear());
   assert.deepEqual(errors, []);
   console.log(

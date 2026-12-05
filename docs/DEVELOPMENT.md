@@ -12,6 +12,8 @@ The branded installer and checksum are generated in `artifacts/`. A small WPF sh
 
 `installer/` contains the interface, folder picker and installation engine. `--verify` checks the embedded payload and interface without installing; `--silent` updates the default or previously registered installation without a window. Running the app during an update is rejected. Progress is animated while installation runs, and completion appears only after the installed version is verified.
 
+For manual acceptance checks, `--trace <new-file.tsv>` records setup actions, animation samples and completion locally. It is off by default, refuses to overwrite existing files, and records no vault contents or installation paths.
+
 All frontend scripts, fonts, icons and styles are local build assets. Production CSP permits only local resources and Tauri IPC; external donation/download navigation uses a restricted OS opener.
 
 ## Checks
@@ -28,6 +30,8 @@ npm run build
 
 The UI test uses a separate disposable entry, mocked native storage and real frontend encryption/forms; it never reaches an owner's vault. Native tests exercise actual post-quantum encryption, DPAPI, PIN derivation, persistence, tamper rejection and portable backup restore. Browser cryptography mocks do not substitute for those native checks.
 
+The desktop title bar provides window controls and dragging within the app. UI checks cover first-launch and Windows Hello overflow at desktop and narrow window sizes. Installer acceptance also checks folder selection/cancel, update retry, visible progress, installed version and launch.
+
 ## Layout
 
 - `desktop/src/main.tsx`: local app composition and navigation.
@@ -42,4 +46,4 @@ The application has no cloud database dependencies, environment credentials or s
 
 Never distribute device storage, recovery keys or QA artifacts. Repository visibility is not changed by the build.
 
-Public builds use the `app.vaultledger.public` Windows identifier and the `VaultLedger Public` installation name. Release builds remap local source paths so developer home folders are not embedded in distributed binaries.
+The Windows identifier is `app.vaultledger.public`; the displayed application name is VaultLedger. Release builds remap local source paths so developer home folders are not embedded in distributed binaries.

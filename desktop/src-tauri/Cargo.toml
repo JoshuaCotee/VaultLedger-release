@@ -1,6 +1,6 @@
 [package]
-name = "vaultledger-public"
-version = "1.0.1"
+name = "vaultledger"
+version = "1.0.2"
 edition = "2024"
 description = "Offline encrypted personal ledger"
 

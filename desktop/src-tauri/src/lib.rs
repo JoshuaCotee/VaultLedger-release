@@ -114,7 +114,8 @@ pub fn run() {
                 "main",
                 tauri::WebviewUrl::App("index.html".into()),
             )
-            .title("VaultLedger Public")
+            .title("VaultLedger")
+            .decorations(false)
             .inner_size(1320.0, 900.0)
             .min_inner_size(400.0, 600.0)
             .center()

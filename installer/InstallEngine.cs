@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Security.AccessControl;
@@ -13,16 +14,20 @@ namespace VaultLedger.Setup
     {
         public static string DefaultLocation()
         {
-            using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + BuildInfo.Product))
+            foreach (var registryName in new[] { BuildInfo.RegistryKey, BuildInfo.LegacyRegistryKey })
             {
+              if (String.IsNullOrEmpty(registryName)) continue;
+              using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + registryName))
+              {
                 var existing = key == null ? null : key.GetValue("InstallLocation") as string;
                 if (!String.IsNullOrWhiteSpace(existing))
                 {
                     try { return ValidateLocation(existing.Trim('"')); }
                     catch (ArgumentException) { }
                 }
+              }
             }
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), BuildInfo.Product);
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), BuildInfo.DefaultFolder);
         }
 
         public static string ValidateLocation(string path)
@@ -37,10 +42,19 @@ namespace VaultLedger.Setup
 
         public static bool AppIsRunning()
         {
-            foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(BuildInfo.Binary)))
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFileNameWithoutExtension(BuildInfo.Binary) };
+            foreach (var registryName in new[] { BuildInfo.RegistryKey, BuildInfo.LegacyRegistryKey })
             {
-                using (process) { if (!process.HasExited) return true; }
+                if (String.IsNullOrEmpty(registryName)) continue;
+                using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + registryName))
+                {
+                    var binary = key == null ? null : key.GetValue("MainBinaryName") as string;
+                    if (!String.IsNullOrWhiteSpace(binary)) names.Add(Path.GetFileNameWithoutExtension(binary));
+                }
             }
+            foreach (var name in names)
+                foreach (var process in Process.GetProcessesByName(name))
+                    using (process) { if (!process.HasExited) return true; }
             return false;
         }
 
@@ -58,7 +72,7 @@ namespace VaultLedger.Setup
         {
             location = ValidateLocation(location);
             if (!Environment.Is64BitOperatingSystem) throw new InvalidOperationException("VaultLedger needs 64-bit Windows.");
-            if (AppIsRunning()) throw new InvalidOperationException("Close " + BuildInfo.Product + " and try again.");
+            if (AppIsRunning()) throw new InvalidOperationException("Close " + BuildInfo.DisplayName + " and try again.");
             status("Checking installer…");
             VerifyPayload();
             string folder = Path.Combine(Path.GetTempPath(), "VaultLedger-" + Guid.NewGuid().ToString("N"));
@@ -73,7 +87,7 @@ namespace VaultLedger.Setup
                 using (var input = Assembly.GetExecutingAssembly().GetManifestResourceStream("Payload"))
                 using (var output = new FileStream(payload, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     input.CopyTo(output);
-                status("Installing " + BuildInfo.Product + "…");
+                status("Installing " + BuildInfo.DisplayName + "…");
                 var start = new ProcessStartInfo(payload, "/S /D=" + location) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = folder };
                 using (var process = Process.Start(start))
                 {

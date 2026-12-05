@@ -20,6 +20,7 @@ import { native, type StorageLocationInfo } from '../../src/lib/desktop/native';
 import '@fontsource-variable/inter';
 import '../../src/app/globals.css';
 import './native.css';
+import { TitleBar } from './title-bar';
 function AccountRoute() {
   const { id } = useParams();
   return <AccountDetail id={id || ''} />;
@@ -151,6 +152,7 @@ function Application() {
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider nonce="">
     <HashRouter>
+      <TitleBar />
       <Application />
     </HashRouter>
   </ThemeProvider>,

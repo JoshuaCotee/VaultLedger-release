@@ -1,6 +1,6 @@
 {
   "name": "vaultledger-public",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -69,5 +69,11 @@
   "bugs": {
     "url": "https://github.com/JoshuaCotee/VaultLedger-release/issues"
   },
-  "homepage": "https://github.com/JoshuaCotee/VaultLedger-release"
+  "homepage": "https://github.com/JoshuaCotee/VaultLedger-release",
+  "installer": {
+    "displayName": "VaultLedger",
+    "defaultDirectory": "Programs\\VaultLedger",
+    "registryKey": "app.vaultledger.public",
+    "legacyRegistryKey": "VaultLedger Public"
+  }
 }

@@ -1,6 +1,6 @@
 # Security model
 
-VaultLedger Public is a local Windows ledger. It requires no online account and makes no cloud authentication, database or synchronization requests. The optional website provides downloads, with no indexing requested. Search-engine directives are not access controls.
+VaultLedger is a local Windows ledger. It requires no online account and makes no cloud authentication, database or synchronization requests. The optional website provides downloads, with no indexing requested. Search-engine directives are not access controls.
 
 ## Vault encryption
 
@@ -24,9 +24,9 @@ Changing a PIN requires the existing PIN; changing from/to Hello also requires W
 
 ## CSV and compatibility
 
-The public app has no generic plaintext vault dump command. A user-confirmed transaction CSV export is readable and excludes bank details and keys. CSV imports are bounded, validated and previewed before an atomic save; exported text receives spreadsheet formula protection. The app opens its post-quantum SQLite database and does not create cloud-era caches or session/key files. Compatible earlier document formats are decoded into the current document structure without changing encrypted financial records, preferences or archive history. Nonempty pending-operation fields are rejected rather than silently discarded. Saving commits the upgraded document atomically.
+The app has no generic plaintext vault dump command. A user-confirmed transaction CSV export is readable and excludes bank details and keys. CSV imports are bounded, validated and previewed before an atomic save; exported text receives spreadsheet formula protection. The app opens its post-quantum SQLite database and does not create cloud-era caches or session/key files. Compatible earlier document formats are decoded into the current document structure without changing encrypted financial records, preferences or archive history. Nonempty pending-operation fields are rejected rather than silently discarded. Saving commits the upgraded document atomically.
 
-Public installations have an independent Windows app identity and start empty. The application does not search other applications' data folders or automatically import records.
+New installations start with an empty vault. The application does not search other applications' data folders or automatically import records.
 
 ## Boundaries
 

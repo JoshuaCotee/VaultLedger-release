@@ -16,7 +16,7 @@ If PIN attempts are exhausted or device unlock is unavailable, use the recovery 
 
 ## Updates
 
-Install a newer public release over your current installation to keep its data and recovery key. The public app has its own Windows installation and encrypted data folder. It starts with an empty vault and never imports accounts automatically.
+Install a newer release over your current installation to keep its data and recovery key. The app has its own Windows installation and encrypted data folder. It starts with an empty vault and never imports accounts automatically.
 
 ## Locations
 

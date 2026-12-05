@@ -10,6 +10,11 @@ export async function buildInstaller(root) {
     await readFile(join(root, 'desktop/src-tauri/tauri.conf.json'), 'utf8'),
   );
   const cargo = await readFile(join(root, 'desktop/src-tauri/Cargo.toml'), 'utf8');
+  const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+  const displayName = pkg.installer?.displayName || config.productName;
+  const defaultFolder = pkg.installer?.defaultDirectory || config.productName;
+  const registryKey = pkg.installer?.registryKey || config.productName;
+  const legacyRegistryKey = pkg.installer?.legacyRegistryKey || '';
   const binary = /^name = "([^"]+)"/m.exec(cargo)?.[1];
   if (!binary || !/^\d+\.\d+\.\d+$/.test(config.version))
     throw new Error('Invalid installer metadata.');
@@ -23,7 +28,7 @@ export async function buildInstaller(root) {
   const output = join(root, 'artifacts');
   const generated = join(output, 'installer-build');
   await mkdir(generated, { recursive: true });
-  const info = `using System.Reflection;\n[assembly: AssemblyTitle(${JSON.stringify(config.productName + ' Setup')})]\n[assembly: AssemblyVersion("${config.version}.0")]\n[assembly: AssemblyFileVersion("${config.version}.0")]\nnamespace VaultLedger.Setup { internal static class BuildInfo { public const string Product = ${JSON.stringify(config.productName)}, Version = "${config.version}", Binary = "${binary}.exe", PayloadHash = "${hash}"; } }\n`;
+  const info = `using System.Reflection;\n[assembly: AssemblyTitle(${JSON.stringify(displayName + ' Setup')})]\n[assembly: AssemblyVersion("${config.version}.0")]\n[assembly: AssemblyFileVersion("${config.version}.0")]\nnamespace VaultLedger.Setup { internal static class BuildInfo { public const string Product = ${JSON.stringify(config.productName)}, DisplayName = ${JSON.stringify(displayName)}, RegistryKey = ${JSON.stringify(registryKey)}, LegacyRegistryKey = ${JSON.stringify(legacyRegistryKey)}, DefaultFolder = ${JSON.stringify(defaultFolder)}, Version = "${config.version}", Binary = "${binary}.exe", PayloadHash = "${hash}"; } }\n`;
   const infoPath = join(generated, 'BuildInfo.cs');
   await writeFile(infoPath, info);
   const framework = join(

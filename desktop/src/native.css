@@ -76,3 +76,95 @@
     padding: 28px;
   }
 }
+
+body {
+  padding-top: 40px;
+}
+.desktop-titlebar {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 40px;
+  display: flex;
+  align-items: stretch;
+  background: var(--surface);
+  color: var(--muted);
+  z-index: 1000;
+  user-select: none;
+}
+.desktop-drag-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-left: 17px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.desktop-drag-area svg {
+  color: var(--primary);
+}
+.desktop-window-controls {
+  display: flex;
+  align-items: stretch;
+}
+.desktop-window-controls button {
+  width: 46px;
+  height: 40px;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: default;
+}
+.desktop-window-controls button:hover {
+  background: var(--surface-soft);
+  color: var(--text);
+}
+.desktop-window-controls button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -3px;
+}
+.desktop-window-controls button.desktop-window-close:hover {
+  background: #c42b3c;
+  color: #fff;
+}
+.desktop-window-controls svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.6;
+}
+.app-shell {
+  min-height: calc(100svh - 40px);
+}
+.sidebar {
+  top: 40px;
+}
+.auth-layout {
+  min-height: calc(100svh - 40px);
+}
+
+.auth-story,
+.onboarding-shell {
+  min-height: calc(100svh - 40px);
+}
+
+.modal-overlay,
+.drawer-overlay {
+  top: 40px;
+}
+.navigation-drawer {
+  top: 40px;
+  height: calc(100dvh - 40px);
+}
+.modal {
+  top: calc(50% + 20px);
+  max-height: calc(100svh - 72px);
+}
+
+.auth-content {
+  min-height: calc(100svh - 40px);
+}

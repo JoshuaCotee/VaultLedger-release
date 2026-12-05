@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const config = JSON.parse(readFileSync('desktop/src-tauri/tauri.conf.json', 'utf8'));
 assert.equal(config.identifier, 'app.vaultledger.public');
-assert.equal(config.productName, 'VaultLedger Public');
+assert.equal(config.productName, 'VaultLedger');
 assert.equal(config.version, pkg.version);
 assert.equal(pkg.repository.url, 'https://github.com/JoshuaCotee/VaultLedger-release.git');
 const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
@@ -17,7 +17,7 @@ const blockedPath =
 for (const path of tracked) {
   assert.ok(!blockedPath.test(path), `Private or generated file is tracked: ${path}`);
   if (
-    !/\.(?:tsx?|mjs|json|md|rs|toml|yml|css|html|cs|xaml|manifest)$/.test(path) ||
+    !/\.(?:tsx?|mjs|json|md|rs|toml|yml|css|html|cs|xaml|manifest|nsi|nsh)$/.test(path) ||
     path === 'scripts/check-public.mjs'
   )
     continue;

@@ -26,6 +26,17 @@ Object.defineProperty(navigator, 'onLine', { get: () => false });
 Object.defineProperty(window, '__TAURI_INTERNALS__', {
   value: {
     invoke: async (command: string, args: Record<string, unknown> = {}) => {
+      if (command === 'plugin:window|is_maximized')
+        return localStorage.getItem('fixture.maximized') === '1';
+      if (command.startsWith('plugin:window|')) {
+        localStorage.setItem('fixture.window-action', command);
+        if (command === 'plugin:window|toggle_maximize')
+          localStorage.setItem(
+            'fixture.maximized',
+            localStorage.getItem('fixture.maximized') === '1' ? '0' : '1',
+          );
+        return;
+      }
       if (command === 'plugin:opener|open_url') {
         localStorage.setItem('fixture.external-url', String(args.url));
         return;
@@ -35,11 +46,11 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', {
         localStorage.setItem('vaultledger.fixture-folder', 'E:\\VaultLedger Data');
         return storageInfo();
       }
-      if (command === 'hello_available') return false;
+      if (command === 'hello_available') return localStorage.getItem('fixture.hello') === '1';
       if (command === 'local_status')
         return {
           owner: state ? owner : null,
-          method: state ? 'pin' : null,
+          method: state ? (localStorage.getItem('fixture.hello') === '1' ? 'hello' : 'pin') : null,
           exists: !!state,
         };
       if (command === 'local_create') {
