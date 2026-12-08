@@ -132,8 +132,8 @@ function BatchFields({ accountId, onDone }: { accountId?: string; onDone: () => 
                   value={row.type}
                   onChange={(e) => update(row.id, { type: e.target.value as 'credit' | 'debit' })}
                 >
-                  <option value="credit">Money in</option>
-                  <option value="debit">Money out</option>
+                  <option value="credit">Received</option>
+                  <option value="debit">Paid</option>
                 </Select>
               </Field>
               <Field label="Amount">
@@ -166,7 +166,7 @@ function BatchFields({ accountId, onDone }: { accountId?: string; onDone: () => 
         </Button>
         <Field
           label="Paste from a spreadsheet"
-          hint="Columns: date (YYYY-MM-DD), credit/debit, amount, description. No header row."
+          hint="Columns: date (YYYY-MM-DD), received/paid (or credit/debit), amount, description. No header row."
         >
           <Textarea
             rows={3}

@@ -5,7 +5,8 @@ import { ChevronDown, ChevronUp, ReceiptText } from 'lucide-react';
 import { ProviderMark } from './provider-mark';
 import { providerName } from '@/lib/ledger/providers';
 import type { Account, Transaction } from '@/lib/ledger/model';
-import { balance, formatMoney, ordered } from '@/lib/ledger/calculate';
+import { balance, displayMoney, ordered } from '@/lib/ledger/calculate';
+import { entryLabel, isIncoming } from '@/lib/ledger/labels';
 import { dateLabel } from '@/lib/utils';
 import { Badge } from '../ui/controls';
 export function AccountIcon({
@@ -45,7 +46,7 @@ export function AccountCard({
         </div>
         <span className="account-balance-label">Current balance</span>
         <strong className="account-balance">
-          {formatMoney(balance(account, transactions), account.currency)}
+          {displayMoney(balance(account, transactions), account.currency)}
         </strong>
         {account.archived && <Badge>Archived</Badge>}
       </Link>
@@ -68,12 +69,17 @@ export function AccountCard({
                 <div>
                   <strong>{t.description}</strong>
                   <span>
-                    {dateLabel(t.date)} · {t.type}
+                    {dateLabel(t.date)} · {entryLabel(t)}
                   </span>
                 </div>
-                <strong className={t.type === 'credit' ? 'credit-text money' : 'money'}>
-                  {t.type === 'debit' ? '−' : BigInt(t.amount) > 0n ? '+' : ''}
-                  {formatMoney(t.amount, account.currency)}
+                <strong
+                  className={`money ${isIncoming(t) ? 'credit-text' : 'debit-text'}${t.status === 'pending' ? ' pending-text' : ''}`}
+                >
+                  {isIncoming(t) ? '+' : '−'}
+                  {displayMoney(
+                    BigInt(t.amount) < 0n ? -BigInt(t.amount) : t.amount,
+                    account.currency,
+                  )}
                 </strong>
               </div>
             ))

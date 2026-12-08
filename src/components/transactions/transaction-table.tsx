@@ -13,6 +13,7 @@ import {
   type SortingState,
 } from '@tanstack/react-table';
 import {
+  Check,
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
@@ -23,8 +24,10 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Transaction, Account } from '@/lib/ledger/model';
-import { formatMoney } from '@/lib/ledger/calculate';
+import { displayMoney } from '@/lib/ledger/calculate';
 import { dateLabel } from '@/lib/utils';
+import { entryLabel, entryTone } from '@/lib/ledger/labels';
+import { useSettle } from './use-settle';
 import { Button } from '../ui/button';
 import { Badge, Confirm, Empty, Modal } from '../ui/controls';
 import { TransactionForm } from './transaction-form';
@@ -37,7 +40,7 @@ const features = tableFeatures({
   sortFns: { text: sortFn_text },
 });
 function accountMoney(value: string | bigint, currency?: string) {
-  return currency ? formatMoney(value, currency) : '—';
+  return currency ? displayMoney(value, currency) : '—';
 }
 export type LedgerRow = Transaction & { runningBalance?: string };
 export function TransactionTable({
@@ -46,12 +49,14 @@ export function TransactionTable({
   readOnly = false,
   showBalance = false,
   onDelete,
+  onSettle,
 }: {
   rows: LedgerRow[];
   accounts: Account[];
   readOnly?: boolean;
   showBalance?: boolean;
   onDelete?: (t: Transaction) => Promise<void>;
+  onSettle?: (t: Transaction) => Promise<void>;
 }) {
   const [sorting, setSorting] = useState<SortingState>([{ id: 'date', desc: true }]),
     [edit, setEdit] = useState<Transaction>(),
@@ -80,43 +85,33 @@ export function TransactionTable({
       {
         accessorKey: 'type',
         header: 'Type',
-        cell: (c) => (
-          <Badge tone={c.row.original.type}>
-            {c.row.original.type === 'adjustment'
-              ? 'Adjustment'
-              : c.row.original.type === 'credit'
-                ? 'Credit'
-                : 'Debit'}
-          </Badge>
-        ),
+        cell: (c) => <Badge tone={entryTone(c.row.original)}>{entryLabel(c.row.original)}</Badge>,
       },
       {
         id: 'credit',
-        header: 'Credit',
+        header: 'Received',
         cell: (c) => {
           const t = c.row.original,
             a = accounts.find((a) => a.id === t.accountId);
-          return (
-            <span className="money credit-text">
-              {t.type === 'credit' || (t.type === 'adjustment' && BigInt(t.amount) > 0n)
-                ? accountMoney(t.amount, a?.currency)
-                : '—'}
-            </span>
+          return t.type === 'credit' || (t.type === 'adjustment' && BigInt(t.amount) > 0n) ? (
+            <span className="money credit-text">{accountMoney(t.amount, a?.currency)}</span>
+          ) : (
+            <span className="muted">—</span>
           );
         },
       },
       {
         id: 'debit',
-        header: 'Debit',
+        header: 'Paid',
         cell: (c) => {
           const t = c.row.original,
             a = accounts.find((a) => a.id === t.accountId);
-          return (
-            <span className="money">
-              {t.type === 'debit' || (t.type === 'adjustment' && BigInt(t.amount) < 0n)
-                ? accountMoney(BigInt(t.amount) < 0n ? -BigInt(t.amount) : t.amount, a?.currency)
-                : '—'}
+          return t.type === 'debit' || (t.type === 'adjustment' && BigInt(t.amount) < 0n) ? (
+            <span className="money debit-text">
+              {accountMoney(BigInt(t.amount) < 0n ? -BigInt(t.amount) : t.amount, a?.currency)}
             </span>
+          ) : (
+            <span className="muted">—</span>
           );
         },
       },
@@ -154,6 +149,23 @@ export function TransactionTable({
                   {c.row.original.type !== 'adjustment' &&
                     !accounts.find((a) => a.id === c.row.original.accountId)?.archived && (
                       <>
+                        {onSettle && c.row.original.status === 'pending' && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`${c.row.original.type === 'credit' ? 'Mark as received' : 'Mark as paid'}: ${c.row.original.description}`}
+                            title={
+                              c.row.original.type === 'credit' ? 'Mark as received' : 'Mark as paid'
+                            }
+                            onClick={() =>
+                              void onSettle(c.row.original).catch((e) =>
+                                toast.error(e instanceof Error ? e.message : 'Unable to save.'),
+                              )
+                            }
+                          >
+                            <Check size={16} />
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
@@ -192,7 +204,7 @@ export function TransactionTable({
           ]
         : []),
     ],
-    [accounts, readOnly, showBalance, onDelete],
+    [accounts, readOnly, showBalance, onDelete, onSettle],
   );
   const table = useTable({
     features,
@@ -239,7 +251,10 @@ export function TransactionTable({
           </thead>
           <tbody>
             {table.getRowModel().rows.map((row) => (
-              <tr key={row.id}>
+              <tr
+                key={row.id}
+                className={row.original.status === 'pending' ? 'pending-row' : undefined}
+              >
                 {row.getAllCells().map((cell) => (
                   <td
                     key={cell.id}
@@ -305,12 +320,12 @@ export function TransactionTable({
           {detail &&
             Object.entries({
               Description: detail.description,
-              Type: detail.type,
+              Type: entryLabel(detail),
               Amount: accountMoney(
                 detail.amount,
                 accounts.find((a) => a.id === detail.accountId)?.currency,
               ),
-              Date: dateLabel(detail.date),
+              [detail.status === 'pending' ? 'Due date' : 'Date']: dateLabel(detail.date),
               Reference: detail.reference || '—',
               Notes: detail.notes || '—',
               'Transaction ID': detail.id,
@@ -342,6 +357,14 @@ export function TransactionTable({
 export function PrivateTransactionTable(
   props: Omit<React.ComponentProps<typeof TransactionTable>, 'accounts' | 'onDelete'>,
 ) {
-  const v = useVault();
-  return <TransactionTable {...props} accounts={v.accounts} onDelete={v.deleteTransaction} />;
+  const v = useVault(),
+    settle = useSettle();
+  return (
+    <TransactionTable
+      {...props}
+      accounts={v.accounts}
+      onDelete={v.deleteTransaction}
+      onSettle={settle}
+    />
+  );
 }

@@ -102,7 +102,7 @@ try {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await page.getByRole('button', { name: 'Open my workspace', exact: true }).click();
-  await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
+  await page.getByRole('heading', { name: /^Good (morning|afternoon|evening)/ }).waitFor();
   assert.equal(
     await page.evaluate(
       () =>
@@ -181,7 +181,7 @@ try {
   await page.getByRole('button', { name: 'Save and add another', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('input[name=amount]')?.value === '');
   await page.getByLabel('Amount', { exact: true }).fill('0.111');
-  await choose('Transaction type', 'Debit · money out');
+  await choose('Transaction type', 'Paid');
   await page.getByLabel('Description', { exact: true }).fill('Second debit');
   await page.getByRole('button', { name: 'Save transaction', exact: true }).click();
   await balance('22.234');
@@ -195,7 +195,7 @@ try {
   await page.getByRole('button', { name: 'Delete Second debit', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm', exact: true }).click();
   await balance('23.001');
-  await nav('Transactions');
+  await nav('All entries');
   await page.getByRole('button', { name: 'Bulk entry', exact: true }).click();
   await page
     .getByLabel('Paste from a spreadsheet', { exact: true })

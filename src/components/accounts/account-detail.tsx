@@ -28,7 +28,7 @@ import { AccountIcon } from './account-card';
 import {
   balance,
   decimalMoney,
-  formatMoney,
+  displayMoney,
   monthRange,
   parseMoney,
   report,
@@ -123,7 +123,7 @@ export function AccountDetail({ id }: { id: string }) {
           <AccountIcon account={account} />
           <div>
             <span className="muted">Current balance</span>
-            <strong>{formatMoney(balance(account, transactions), account.currency)}</strong>
+            <strong>{displayMoney(balance(account, transactions), account.currency)}</strong>
           </div>
           <Badge>{account.archived ? 'Archived' : account.currency}</Badge>
         </div>
@@ -304,7 +304,7 @@ function ReconcileForm({ account, onDone }: { account: Account; onDone: () => vo
       <div className="modal-body form-stack">
         <div className="reconcile-previous">
           <span>Calculated balance on selected date</span>
-          <strong>{formatMoney(previous, account.currency)}</strong>
+          <strong>{displayMoney(previous, account.currency)}</strong>
         </div>
         <Field label="Reconciliation date">
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />

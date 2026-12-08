@@ -40,6 +40,8 @@ export type Account = AccountData & { id: string; revision: number; createdAt: s
 export const transactionSchema = z
   .object({
     type: z.enum(['credit', 'debit', 'adjustment']),
+    // 'pending' marks money still to be received or paid; `date` is then the due date.
+    status: z.enum(['pending']).optional(),
     amount: moneyString,
     date: isoDate,
     description: z.string().trim().min(1).max(240),
@@ -54,6 +56,8 @@ export const transactionSchema = z
   })
   .strict()
   .superRefine((t, c) => {
+    if (t.status === 'pending' && t.type === 'adjustment')
+      c.addIssue({ code: 'custom', message: 'Adjustments cannot be pending.', path: ['status'] });
     if (t.type !== 'adjustment' && BigInt(t.amount) <= 0n)
       c.addIssue({
         code: 'custom',

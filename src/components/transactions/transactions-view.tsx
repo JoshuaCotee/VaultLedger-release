@@ -22,7 +22,10 @@ export function TransactionsView() {
   const rows = v.transactions.filter(
     (t) =>
       (account === 'all' || t.accountId === account) &&
-      (type === 'all' || t.type === type) &&
+      (type === 'all' ||
+        (type === 'pending'
+          ? t.status === 'pending'
+          : t.type === type && t.status !== 'pending')) &&
       (!from || t.date >= from) &&
       (!to || t.date <= to) &&
       `${t.description} ${t.reference} ${t.notes} ${t.date}`
@@ -32,7 +35,8 @@ export function TransactionsView() {
   return (
     <>
       <PageHeader
-        title="Transactions"
+        title="All entries"
+        description="Everything you received, paid, or still expect to."
         actions={
           <>
             <Button variant="secondary" onClick={() => setCsv(true)}>
@@ -74,11 +78,12 @@ export function TransactionsView() {
                 ))}
               </Select>
             </Field>
-            <Field label="Entry type">
+            <Field label="Show">
               <Select value={type} onChange={(e) => setType(e.target.value)}>
                 <option value="all">All types</option>
-                <option value="credit">Credits</option>
-                <option value="debit">Debits</option>
+                <option value="credit">Received</option>
+                <option value="debit">Paid</option>
+                <option value="pending">Still to come</option>
                 <option value="adjustment">Adjustments</option>
               </Select>
             </Field>

@@ -4,7 +4,7 @@ import { Download, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import { native } from '@/lib/desktop/native';
 import { snapshotSchema, emptyBank, type Snapshot } from '@/lib/ledger/model';
-import { monthRange, report, formatMoney } from '@/lib/ledger/calculate';
+import { monthRange, report, displayMoney } from '@/lib/ledger/calculate';
 import { today } from '@/lib/utils';
 import { useVault } from '../vault/context';
 import { PageHeader } from '../layout/page';
@@ -122,7 +122,7 @@ export function LocalSharing() {
               <h2>{snapshot.accountName}</h2>
               <p className="muted">
                 {snapshot.from} – {snapshot.to} · Opening{' '}
-                {formatMoney(snapshot.openingBalance, snapshot.currency)}
+                {displayMoney(snapshot.openingBalance, snapshot.currency)}
               </p>
             </div>
             <Button variant="secondary" size="small" onClick={() => setSnapshot(undefined)}>

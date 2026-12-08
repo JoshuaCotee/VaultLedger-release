@@ -24,6 +24,10 @@ test('batch import validates every row before returning a saveable batch', () =>
   assert.throws(() => batchEntries(rows, 'USD'));
   assert.throws(() => batchEntries([{ ...rows[0], date: '2026-02-30' }], 'KWD'));
   assert.throws(() => batchEntries([{ ...rows[0], amount: '0' }], 'KWD'));
+  assert.deepEqual(
+    pasteRows('2026-12-01\tReceived\t5\tPlain\n2026-12-02\tpaid\t1\tWords').map((r) => r.type),
+    ['credit', 'debit'],
+  );
   assert.throws(() => pasteRows('2026-12-01\tadjustment\t12\tNo'));
   assert.throws(() => batchEntries(Array(251).fill(rows[0]), 'KWD'));
 });

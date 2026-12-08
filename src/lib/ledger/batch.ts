@@ -33,13 +33,16 @@ export function pasteRows(text: string): BatchRow[] {
   const lines = text.trim().split(/\r?\n/);
   if (lines.length > 250 || text.length > 100000) throw new Error('Paste up to 250 rows.');
   return lines.map((line, index) => {
-    const [date, type, amount, ...description] = line.split('\t');
-    if (!date || !['credit', 'debit'].includes(type) || !amount || !description.length)
+    const [date, kind, amount, ...description] = line.split('\t');
+    const type = ({ credit: 'credit', received: 'credit', debit: 'debit', paid: 'debit' } as const)[
+      kind?.trim().toLowerCase() as 'credit'
+    ];
+    if (!date || !type || !amount || !description.length)
       throw new Error(`Row ${index + 1}: use Date, Type, Amount, Description separated by tabs.`);
     return {
       id: crypto.randomUUID(),
       date,
-      type: type as 'credit' | 'debit',
+      type,
       amount,
       description: description.join(' ').trim(),
     };

@@ -16,6 +16,7 @@ import { AmountInput } from '../ui/amount-input';
 const schema = z.object({
   accountId: z.string().uuid(),
   type: z.enum(['credit', 'debit']),
+  timing: z.enum(['done', 'pending']),
   amount: z.string().min(1),
   description: z.string().trim().min(1, 'Add a description.').max(240),
   date: isoDate,
@@ -28,11 +29,15 @@ export function TransactionForm({
   onOpenChange,
   accountId,
   transaction,
+  defaultType = 'credit',
+  defaultPending = false,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   accountId?: string;
   transaction?: Transaction;
+  defaultType?: 'credit' | 'debit';
+  defaultPending?: boolean;
 }) {
   return (
     <Modal
@@ -42,9 +47,11 @@ export function TransactionForm({
       title={transaction ? 'Edit transaction' : 'Add transaction'}
     >
       <TransactionFields
-        key={transaction?.id || accountId || 'new'}
+        key={`${transaction?.id || accountId || 'new'}-${defaultType}-${defaultPending}`}
         accountId={accountId}
         transaction={transaction}
+        defaultType={defaultType}
+        defaultPending={defaultPending}
         onDone={() => onOpenChange(false)}
       />
     </Modal>
@@ -53,10 +60,14 @@ export function TransactionForm({
 function TransactionFields({
   accountId,
   transaction,
+  defaultType,
+  defaultPending,
   onDone,
 }: {
   accountId?: string;
   transaction?: Transaction;
+  defaultType: 'credit' | 'debit';
+  defaultPending: boolean;
   onDone: () => void;
 }) {
   const v = useVault(),
@@ -67,7 +78,10 @@ function TransactionFields({
     resolver: zodResolver(schema),
     defaultValues: {
       accountId: initial?.id || accounts[0]?.id || '',
-      type: transaction?.type === 'debit' ? 'debit' : 'credit',
+      type: transaction ? (transaction.type === 'debit' ? 'debit' : 'credit') : defaultType,
+      timing: (transaction ? transaction.status === 'pending' : defaultPending)
+        ? 'pending'
+        : 'done',
       amount: transaction ? decimalMoney(transaction.amount, initial!.currency) : '',
       description: transaction?.description || '',
       date: transaction?.date || today(),
@@ -75,7 +89,9 @@ function TransactionFields({
       notes: transaction?.notes || '',
     },
   });
-  const selectedId = useWatch({ control: f.control, name: 'accountId' });
+  const selectedId = useWatch({ control: f.control, name: 'accountId' }),
+    type = useWatch({ control: f.control, name: 'type' }),
+    pending = useWatch({ control: f.control, name: 'timing' }) === 'pending';
   const selected = v.accounts.find((a) => a.id === selectedId);
   async function submit(values: Values, again = false) {
     setBusy(true);
@@ -86,6 +102,7 @@ function TransactionFields({
       await v.saveTransaction(
         {
           type: values.type,
+          ...(values.timing === 'pending' ? { status: 'pending' as const } : {}),
           amount: parseMoney(values.amount, account.currency),
           description: values.description,
           date: values.date,
@@ -134,8 +151,22 @@ function TransactionFields({
             name="type"
             render={({ field }) => (
               <Select {...field}>
-                <option value="credit">Credit · money in</option>
-                <option value="debit">Debit · money out</option>
+                <option value="credit">Received</option>
+                <option value="debit">Paid</option>
+              </Select>
+            )}
+          />
+        </Field>
+        <Field label="Has it happened?">
+          <Controller
+            control={f.control}
+            name="timing"
+            render={({ field }) => (
+              <Select {...field}>
+                <option value="done">Yes, it&apos;s done</option>
+                <option value="pending">
+                  {type === 'debit' ? 'Not yet, still to pay' : 'Not yet, still to receive'}
+                </option>
               </Select>
             )}
           />
@@ -149,6 +180,12 @@ function TransactionFields({
             )}
           />
         </Field>
+        <Field
+          label={pending ? 'Due date' : 'Transaction date'}
+          error={f.formState.errors.date?.message}
+        >
+          <Input type="date" {...f.register('date')} />
+        </Field>
         <div className="span-2">
           <Field label="Description" error={f.formState.errors.description?.message}>
             <Input
@@ -158,12 +195,11 @@ function TransactionFields({
             />
           </Field>
         </div>
-        <Field label="Transaction date" error={f.formState.errors.date?.message}>
-          <Input type="date" {...f.register('date')} />
-        </Field>
-        <Field label="Reference (optional)">
-          <Input {...f.register('reference')} maxLength={120} />
-        </Field>
+        <div className="span-2">
+          <Field label="Reference (optional)">
+            <Input {...f.register('reference')} maxLength={120} />
+          </Field>
+        </div>
         <div className="span-2">
           <Field label="Notes (optional)">
             <Textarea {...f.register('notes')} rows={3} maxLength={3000} />
