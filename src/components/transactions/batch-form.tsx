@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { today } from '@/lib/utils';
 import { batchEntries, pasteRows, type BatchRow } from '@/lib/ledger/batch';
 import { useVault } from '../vault/context';
+import { fromOption, ME, people, personOf, toOption } from '@/lib/ledger/people';
 import { Button } from '../ui/button';
 import { AmountInput } from '../ui/amount-input';
 import {
@@ -51,7 +52,13 @@ function BatchFields({ accountId, onDone }: { accountId?: string; onDone: () => 
     [paste, setPaste] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
-  const selected = accounts.find((a) => a.id === account);
+  const selected = accounts.find((a) => a.id === account),
+    others = people(v.accounts, v.transactions),
+    me = v.preferences?.name.trim().split(/\s+/)[0];
+  const rowPerson = (row: BatchRow) => {
+    const p = row.person ?? (selected ? personOf(selected) : '');
+    return others.find((o) => o.toLowerCase() === p.toLowerCase()) ?? p;
+  };
   function update(id: string, values: Partial<BatchRow>) {
     setRows((all) => all.map((row) => (row.id === id ? { ...row, ...values } : row)));
   }
@@ -151,6 +158,29 @@ function BatchFields({ accountId, onDone }: { accountId?: string; onDone: () => 
                   onChange={(e) => update(row.id, { description: e.target.value })}
                 />
               </Field>
+              <Field label="Whose money">
+                <Select
+                  value={toOption(rowPerson(row))}
+                  onChange={(e) => {
+                    const next = fromOption(e.target.value);
+                    update(row.id, {
+                      person:
+                        selected && next.toLowerCase() === personOf(selected).toLowerCase()
+                          ? undefined
+                          : next,
+                    });
+                  }}
+                >
+                  <option value={ME}>{me ? `${me} (you)` : 'You'}</option>
+                  {[...new Set([...others, ...(rowPerson(row) ? [rowPerson(row)] : [])])].map(
+                    (p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ),
+                  )}
+                </Select>
+              </Field>
             </div>
           </div>
         ))}
@@ -167,7 +197,7 @@ function BatchFields({ accountId, onDone }: { accountId?: string; onDone: () => 
         </Button>
         <Field
           label="Paste from a spreadsheet"
-          hint="Columns: date (YYYY-MM-DD), received/paid (or credit/debit), amount, description. No header row."
+          hint="Columns: date (YYYY-MM-DD), received/paid (or credit/debit), amount, description, and optionally whose money it is. No header row."
         >
           <Textarea
             rows={3}

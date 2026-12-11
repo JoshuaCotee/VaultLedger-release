@@ -4,7 +4,7 @@ import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from '@/lib/validation';
 import { toast } from 'sonner';
-import { Save } from 'lucide-react';
+import { Plus, Save, Trash2 } from 'lucide-react';
 import { accountSchema, emptyBank, type Account } from '@/lib/ledger/model';
 import { people } from '@/lib/ledger/people';
 import { emptyProvider, type ProviderType } from '@/lib/ledger/providers';
@@ -16,8 +16,25 @@ import { parseMoney, decimalMoney } from '@/lib/ledger/calculate';
 import { useVault } from '../vault/context';
 import { Modal, Field, Input, Select, Textarea, Spinner, DiscardButton } from '../ui/controls';
 import { Button } from '../ui/button';
+type SplitRow = { id: string; person: string; amount: string };
+/** Checks the split rows and turns them into stored parts of the opening balance. */
+function parseSplit(rows: SplitRow[], currency: string, opening: string, owner: string) {
+  const parts = rows
+    .filter((r) => r.person.trim() || r.amount.trim())
+    .map((r, i) => {
+      const person = r.person.trim();
+      if (!person) throw new Error(`Add a name for person ${i + 1} in the split.`);
+      if (person.toLowerCase() === owner.toLowerCase())
+        throw new Error(`${person} already has the rest of the balance. Remove that row.`);
+      return { person, amount: parseMoney(r.amount, currency) };
+    });
+  const total = parts.reduce((sum, p) => sum + BigInt(p.amount), 0n);
+  if (total > BigInt(opening))
+    throw new Error('The split adds up to more than the opening balance.');
+  return parts;
+}
 const schema = accountSchema
-  .omit({ openingBalance: true, archived: true, provider: true })
+  .omit({ openingBalance: true, openingSplit: true, archived: true, provider: true })
   .extend({ opening: z.string().min(1) });
 type Values = z.infer<typeof schema>;
 export function AccountForm({
@@ -66,7 +83,14 @@ function AccountFields({
   const vault = useVault(),
     [tab, setTab] = useState('profile'),
     [busy, setBusy] = useState(false),
-    [provider, setProvider] = useState(account?.provider || emptyProvider(type));
+    [provider, setProvider] = useState(account?.provider || emptyProvider(type)),
+    [split, setSplit] = useState<SplitRow[]>(
+      (account?.openingSplit || []).map((part) => ({
+        id: crypto.randomUUID(),
+        person: part.person,
+        amount: decimalMoney(part.amount, account!.currency),
+      })),
+    );
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -80,17 +104,21 @@ function AccountFields({
     },
   });
   const currency = useWatch({ control: form.control, name: 'currency' }),
+    whose = useWatch({ control: form.control, name: 'person' }) || '',
     hasTransactions = !!account && vault.transactions.some((t) => t.accountId === account.id);
   async function submit(values: Values) {
     setBusy(true);
     try {
       const { opening, person, ...data } = values;
+      const openingBalance = parseMoney(opening, currency, true),
+        openingSplit = parseSplit(split, currency, openingBalance, person?.trim() || '');
       await vault.saveAccount(
         {
           ...data,
           ...(person?.trim() ? { person: person.trim() } : {}),
           provider,
-          openingBalance: parseMoney(opening, currency, true),
+          openingBalance,
+          ...(openingSplit.length ? { openingSplit } : {}),
           archived: account?.archived || false,
         },
         account,
@@ -190,6 +218,62 @@ function AccountFields({
               )}
             />
           </Field>
+          <div className="span-2 opening-split">
+            <div className="opening-split-head">
+              <div>
+                <strong>Split the starting balance</strong>
+                <span className="hint">
+                  Is some of this money someone else&apos;s? Add their part. The rest stays{' '}
+                  {whose.trim() ? `${whose.trim()}'s` : 'yours'}.
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="small"
+                disabled={split.length >= 20}
+                onClick={() =>
+                  setSplit((rows) => [...rows, { id: crypto.randomUUID(), person: '', amount: '' }])
+                }
+              >
+                <Plus size={15} /> Add a person
+              </Button>
+            </div>
+            {split.map((row, i) => (
+              <div className="opening-split-row" key={row.id}>
+                <Input
+                  aria-label={`Person ${i + 1}`}
+                  placeholder="Name, e.g. Sara"
+                  value={row.person}
+                  maxLength={60}
+                  list="vault-people"
+                  onChange={(e) =>
+                    setSplit((rows) =>
+                      rows.map((r) => (r.id === row.id ? { ...r, person: e.target.value } : r)),
+                    )
+                  }
+                />
+                <AmountInput
+                  name={`split-${i}`}
+                  value={row.amount}
+                  onBlur={() => {}}
+                  currency={currency}
+                  onChange={(amount) =>
+                    setSplit((rows) => rows.map((r) => (r.id === row.id ? { ...r, amount } : r)))
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove person ${i + 1}`}
+                  onClick={() => setSplit((rows) => rows.filter((r) => r.id !== row.id))}
+                >
+                  <Trash2 size={15} />
+                </Button>
+              </div>
+            ))}
+          </div>
           <Field label="Color">
             <Controller
               control={form.control}

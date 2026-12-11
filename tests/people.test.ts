@@ -124,3 +124,24 @@ test('IOUs settle in part or in full and net out per person', () => {
   assert.equal(settleParts(owed[0], undefined, '2026-12-08').rest, null);
   assert.throws(() => settleParts(owed[0], 4000n, '2026-12-08'));
 });
+test('a split opening balance gives each person their part', () => {
+  const bank = {
+    ...account('bank', '100000'),
+    openingSplit: [{ person: 'Sara', amount: '25400' }],
+  };
+  const view = (p: string | null) => {
+    const x = personView(bank, [], p);
+    return balance(x.account, x.transactions);
+  };
+  assert.equal(view(null), '100000');
+  assert.equal(view(''), '74600');
+  assert.equal(view('Sara'), '25400');
+  assert.deepEqual(
+    shares(bank, []).map((s) => [s.person, s.amount]),
+    [
+      ['', 74600n],
+      ['Sara', 25400n],
+    ],
+  );
+  assert.deepEqual(people([bank]), ['Sara']);
+});

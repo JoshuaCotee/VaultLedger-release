@@ -29,6 +29,13 @@ test('batch import validates every row before returning a saveable batch', () =>
     ['credit', 'debit'],
   );
   assert.throws(() => pasteRows('2026-12-01\tadjustment\t12\tNo'));
+  const [mine, hers] = pasteRows('2026-12-01\tpaid\t5\tLunch\n2026-12-01\tpaid\t7\tBus\tSara');
+  assert.equal(mine.person, undefined);
+  assert.equal(hers.person, 'Sara');
+  assert.deepEqual(
+    batchEntries([mine, hers], 'USD').map((t) => t.person),
+    [undefined, 'Sara'],
+  );
   assert.throws(() => batchEntries(Array(251).fill(rows[0]), 'KWD'));
 });
 test('custom account logos accept bounded raster formats only', () => {

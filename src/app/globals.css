@@ -4815,3 +4815,32 @@ tr:hover .ov-quick,
   margin: 0;
   max-width: none;
 }
+.opening-split {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+}
+.opening-split-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.opening-split-head strong {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+.opening-split-head .hint {
+  display: block;
+  margin-top: 2px;
+}
+.opening-split-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}

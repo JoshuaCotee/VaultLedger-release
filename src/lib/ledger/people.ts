@@ -14,14 +14,17 @@ export function entryPerson(
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** Other people whose money is kept in this vault, sorted by name. */
 export function people(
-  accounts: Pick<Account, 'id' | 'person'>[],
+  accounts: Pick<Account, 'id' | 'person' | 'openingSplit'>[],
   transactions: Pick<Transaction, 'person' | 'accountId'>[] = [],
 ) {
   const names = new Map<string, string>();
   const add = (name: string) => {
     if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
   };
-  for (const a of accounts) add(personOf(a));
+  for (const a of accounts) {
+    add(personOf(a));
+    for (const part of (a as Pick<Account, 'openingSplit'>).openingSplit || []) add(part.person);
+  }
   const ids = new Set(accounts.map((a) => a.id));
   for (const t of transactions) if (ids.has(t.accountId)) add(t.person?.trim() || '');
   return [...names.values()].sort((a, b) => a.localeCompare(b));
@@ -52,16 +55,29 @@ export function personView<A extends Account, T extends Transaction>(
   return {
     account: {
       ...account,
-      openingBalance: belongsTo(account, person) ? account.openingBalance : '0',
+      openingBalance: openingFor(account, person).toString(),
     },
     transactions: transactions.filter((t) => entryFor(t, account, person)),
   };
+}
+/** The part of an account's opening balance that is the person's. */
+export function openingFor(
+  account: Pick<Account, 'person' | 'openingBalance' | 'openingSplit'>,
+  person: string,
+) {
+  let amount = belongsTo(account, person) ? BigInt(account.openingBalance) : 0n;
+  for (const part of account.openingSplit || []) {
+    if (belongsTo(account, person)) amount -= BigInt(part.amount);
+    if (same(part.person, person)) amount += BigInt(part.amount);
+  }
+  return amount;
 }
 /** True when the person has an opening balance or any entry in the account. */
 export function hasMoneyIn(account: Account, transactions: Transaction[], person: string | null) {
   return (
     person === null ||
     belongsTo(account, person) ||
+    (account.openingSplit || []).some((part) => same(part.person, person)) ||
     transactions.some((t) => t.accountId === account.id && entryFor(t, account, person))
   );
 }
@@ -75,6 +91,10 @@ export function shares(account: Account, transactions: Transaction[]) {
     totals.set(key, row);
   };
   add(personOf(account), BigInt(account.openingBalance));
+  for (const part of account.openingSplit || []) {
+    add(personOf(account), -BigInt(part.amount));
+    add(part.person.trim(), BigInt(part.amount));
+  }
   for (const t of settled(transactions)) add(entryPerson(t, account), signedAmount(t));
   return [...totals.values()]
     .filter((r) => r.amount !== 0n || same(r.person, personOf(account)))

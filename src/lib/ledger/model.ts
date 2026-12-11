@@ -16,6 +16,11 @@ export const accountSchema = z
     name: z.string().trim().min(1).max(100),
     // Whose money the account holds, e.g. "Sara". Missing or empty means the vault owner.
     person: z.string().trim().max(60).optional(),
+    // Parts of the opening balance that belong to other people; the rest is the account person's.
+    openingSplit: z
+      .array(z.object({ person: z.string().trim().max(60), amount: moneyString }).strict())
+      .max(20)
+      .optional(),
     currency: z.enum(currencies),
     openingBalance: moneyString,
     archived: z.boolean(),
