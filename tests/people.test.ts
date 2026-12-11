@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import { balance } from '../src/lib/ledger/calculate';
 import { emptyBank, type Account, type Transaction } from '../src/lib/ledger/model';
 import { moveEntries, people, personView, shares } from '../src/lib/ledger/people';
-import { applyRepayment, balancesWithOwner, iouFor, settleParts } from '../src/lib/ledger/iou';
+import {
+  applyRepayment,
+  balancesWithOwner,
+  iouFor,
+  paidForPerson,
+  settleParts,
+} from '../src/lib/ledger/iou';
 const account = (id: string, opening: string, person?: string): Account => ({
   id,
   name: id,
@@ -144,4 +150,20 @@ test('a split opening balance gives each person their part', () => {
     ],
   );
   assert.deepEqual(people([bank]), ['Sara']);
+});
+test('payments made for someone count as their spending, not against their balance', () => {
+  const bank = account('bank', '0');
+  const tx = [
+    entry('bank', 'debit', '6430', { paidFor: 'Sara', description: 'Groceries' }),
+    entry('bank', 'debit', '1000', { person: 'Sara' }),
+    entry('bank', 'debit', '500', { paidFor: 'Sara', date: '2026-11-30' }),
+    entry('bank', 'debit', '700', { paidFor: 'Sara', status: 'pending' }),
+  ];
+  assert.deepEqual(
+    paidForPerson(tx, [bank], 'sara', '2026-12-01', '2026-12-31').map((t) => t.amount),
+    ['6430'],
+  );
+  const sara = personView(bank, tx, 'Sara');
+  assert.equal(balance(sara.account, sara.transactions), '-1000');
+  assert.equal(paidForPerson(tx, [bank], '', '2026-12-01', '2026-12-31').length, 0);
 });

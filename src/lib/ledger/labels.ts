@@ -4,7 +4,7 @@ type Entry = Pick<Transaction, 'type' | 'amount' | 'status'>;
 export function entryLabel(t: Entry): string {
   if (t.type === 'adjustment') return 'Adjustment';
   if (t.status === 'pending') return t.type === 'credit' ? 'To be received' : 'To be paid';
-  return t.type === 'credit' ? 'Received' : 'Paid';
+  return t.type === 'credit' ? 'Credit' : 'Debit';
 }
 /** Badge tone: received, paid, adjustment, or the dashed "still to come" variants. */
 export function entryTone(t: Entry): string {

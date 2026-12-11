@@ -30,8 +30,8 @@ import { entryLabel, entryTone } from '@/lib/ledger/labels';
 import { useSettle } from './use-settle';
 import { EntryIcon } from './entry-icon';
 import { Button } from '../ui/button';
-import { Badge, Confirm, Empty, Modal } from '../ui/controls';
-import { TransactionForm } from './transaction-form';
+import { Badge, Checkbox, Confirm, Empty, Modal } from '../ui/controls';
+import { EntriesDialog } from './entries-dialog';
 import { useVault } from '@/components/vault/context';
 const features = tableFeatures({
   rowSortingFeature,
@@ -60,10 +60,35 @@ export function TransactionTable({
   onSettle?: (t: Transaction) => Promise<void>;
 }) {
   const [sorting, setSorting] = useState<SortingState>([{ id: 'date', desc: true }]),
-    [edit, setEdit] = useState<Transaction>(),
+    [edit, setEdit] = useState<Transaction[]>([]),
+    [selected, setSelected] = useState<Set<string>>(new Set()),
     [detail, setDetail] = useState<Transaction>();
   const columns = useMemo<ColumnDef<typeof features, LedgerRow>[]>(
     () => [
+      ...(!readOnly
+        ? [
+            {
+              id: 'select',
+              header: '',
+              enableSorting: false,
+              cell: (c: { row: { original: LedgerRow } }) =>
+                c.row.original.type === 'adjustment' ? null : (
+                  <Checkbox
+                    aria-label={`Select ${c.row.original.description}`}
+                    checked={selected.has(c.row.original.id)}
+                    onChange={(e) =>
+                      setSelected((all) => {
+                        const next = new Set(all);
+                        if (e.target.checked) next.add(c.row.original.id);
+                        else next.delete(c.row.original.id);
+                        return next;
+                      })
+                    }
+                  />
+                ),
+            } as ColumnDef<typeof features, LedgerRow>,
+          ]
+        : []),
       {
         accessorKey: 'date',
         header: 'Date',
@@ -95,7 +120,7 @@ export function TransactionTable({
       },
       {
         id: 'credit',
-        header: 'Received',
+        header: 'Credit',
         cell: (c) => {
           const t = c.row.original,
             a = accounts.find((a) => a.id === t.accountId);
@@ -108,7 +133,7 @@ export function TransactionTable({
       },
       {
         id: 'debit',
-        header: 'Paid',
+        header: 'Debit',
         cell: (c) => {
           const t = c.row.original,
             a = accounts.find((a) => a.id === t.accountId);
@@ -176,7 +201,7 @@ export function TransactionTable({
                           variant="ghost"
                           size="icon"
                           aria-label={`Edit ${c.row.original.description}`}
-                          onClick={() => setEdit(c.row.original)}
+                          onClick={() => setEdit([c.row.original])}
                         >
                           <Pencil size={15} />
                         </Button>
@@ -210,7 +235,7 @@ export function TransactionTable({
           ]
         : []),
     ],
-    [accounts, readOnly, showBalance, onDelete, onSettle],
+    [accounts, readOnly, showBalance, onDelete, onSettle, selected],
   );
   const table = useTable({
     features,
@@ -229,8 +254,20 @@ export function TransactionTable({
         description="Entries matching this view will appear here."
       />
     );
+  const picked = rows.filter((r) => selected.has(r.id));
   return (
     <>
+      {picked.length > 0 && (
+        <div className="selection-bar" role="region" aria-label="Selected entries">
+          <span>{picked.length} selected</span>
+          <Button size="small" onClick={() => setEdit(picked)}>
+            <Pencil size={15} /> Edit {picked.length === 1 ? 'entry' : `${picked.length} entries`}
+          </Button>
+          <Button size="small" variant="ghost" onClick={() => setSelected(new Set())}>
+            Clear
+          </Button>
+        </div>
+      )}
       <div className="table-scroll">
         <table className="ledger-table">
           <caption className="sr-only">Transaction ledger</caption>
@@ -307,11 +344,11 @@ export function TransactionTable({
         </div>
       </footer>
       {!readOnly && (
-        <TransactionForm
-          open={Boolean(edit)}
-          transaction={edit}
-          onOpenChange={(open) => {
-            if (!open) setEdit(undefined);
+        <EntriesDialog
+          start={edit.length ? { mode: 'edit', entries: edit } : null}
+          onClose={() => {
+            setEdit([]);
+            setSelected(new Set());
           }}
         />
       )}

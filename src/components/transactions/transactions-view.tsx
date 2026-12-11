@@ -8,14 +8,12 @@ import { entryFor, hasMoneyIn } from '@/lib/ledger/people';
 import { Button } from '../ui/button';
 import { Field, Input, Select } from '../ui/controls';
 import { PrivateTransactionTable } from './transaction-table';
-import { TransactionForm } from './transaction-form';
-import { BatchForm } from './batch-form';
+import { EntriesDialog } from './entries-dialog';
 import { CsvDialog } from './csv-dialog';
 import { onSearch, takeSearch } from '@/lib/search-handoff';
 export function TransactionsView() {
   const v = useVault(),
     [add, setAdd] = useState(false),
-    [batch, setBatch] = useState(false),
     [csv, setCsv] = useState(false),
     [search, setSearch] = useState(takeSearch),
     [account, setAccount] = useState('all'),
@@ -57,15 +55,8 @@ export function TransactionsView() {
             <Button variant="secondary" onClick={() => setCsv(true)}>
               CSV import / export
             </Button>
-            <Button
-              variant="secondary"
-              onClick={() => setBatch(true)}
-              disabled={!v.accounts.some((a) => !a.archived)}
-            >
-              Bulk entry
-            </Button>
             <Button onClick={() => setAdd(true)} disabled={!v.accounts.some((a) => !a.archived)}>
-              <Plus size={17} /> Add transaction
+              <Plus size={17} /> New entry
             </Button>
           </>
         }
@@ -96,8 +87,8 @@ export function TransactionsView() {
             <Field label="Show">
               <Select value={type} onChange={(e) => setType(e.target.value)}>
                 <option value="all">All types</option>
-                <option value="credit">Received</option>
-                <option value="debit">Paid</option>
+                <option value="credit">Credit</option>
+                <option value="debit">Debit</option>
                 <option value="pending">Still to come</option>
                 <option value="adjustment">Adjustments</option>
               </Select>
@@ -125,8 +116,7 @@ export function TransactionsView() {
         </div>
         <PrivateTransactionTable rows={rows} />
       </section>
-      <TransactionForm open={add} onOpenChange={setAdd} />
-      <BatchForm open={batch} onOpenChange={setBatch} />
+      <EntriesDialog start={add ? { mode: 'new' } : null} onClose={() => setAdd(false)} />
       {csv && <CsvDialog onClose={() => setCsv(false)} />}
     </>
   );

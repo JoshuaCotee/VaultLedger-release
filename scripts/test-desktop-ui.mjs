@@ -55,10 +55,6 @@ try {
       .getByRole('navigation', { name: 'Main navigation' })
       .getByRole('link', { name, exact: true })
       .click();
-  const choose = async (label, name) => {
-    await page.getByRole('combobox', { name: label, exact: true }).click();
-    await page.getByRole('option', { name, exact: true }).click();
-  };
   const currency = async (label, code) => {
     await page.getByRole('combobox', { name: label, exact: true }).click();
     await page.getByLabel('Search currencies', { exact: true }).fill(code);
@@ -175,19 +171,26 @@ try {
       value,
     );
   await balance('20.000');
-  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
-  await page.getByLabel('Amount', { exact: true }).fill('2.345');
-  await page.getByLabel('Description', { exact: true }).fill('First credit');
-  await page.getByRole('button', { name: 'Save and add another', exact: true }).click();
-  await page.waitForFunction(() => document.querySelector('input[name=amount]')?.value === '');
-  await page.getByLabel('Amount', { exact: true }).fill('0.111');
-  await choose('Transaction type', 'Paid');
-  await page.getByLabel('Description', { exact: true }).fill('Second debit');
-  await page.getByRole('button', { name: 'Save transaction', exact: true }).click();
+  await page.getByRole('button', { name: 'New entry', exact: true }).click();
+  await page.getByLabel('Amount for entry 1', { exact: true }).fill('2.345');
+  await page.getByLabel('Description for entry 1', { exact: true }).fill('First credit');
+  await page.getByLabel('Description for entry 1', { exact: true }).press('Enter');
+  await page.waitForFunction(
+    () => document.activeElement?.getAttribute('aria-label') === 'Amount for entry 2',
+    undefined,
+    { timeout: 2000 },
+  );
+  await page.getByLabel('Amount for entry 2', { exact: true }).fill('0.111');
+  await page
+    .getByRole('group', { name: 'Type for entry 2', exact: true })
+    .getByRole('button', { name: 'Debit', exact: true })
+    .click();
+  await page.getByLabel('Description for entry 2', { exact: true }).fill('Second debit');
+  await page.getByRole('button', { name: 'Save 2 entries', exact: true }).click();
   await balance('22.234');
   await page.getByRole('button', { name: 'Edit First credit', exact: true }).click();
-  await page.getByLabel('Amount', { exact: true }).fill('3.001');
-  await page.getByRole('button', { name: 'Save transaction', exact: true }).click();
+  await page.getByLabel('Amount for entry 1', { exact: true }).fill('3.001');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await balance('22.890');
   await page.getByRole('button', { name: 'Delete Second debit', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -196,13 +199,14 @@ try {
   await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm', exact: true }).click();
   await balance('23.001');
   await nav('All entries');
-  await page.getByRole('button', { name: 'Bulk entry', exact: true }).click();
+  await page.getByRole('button', { name: 'New entry', exact: true }).click();
+  await page.getByRole('button', { name: 'Paste rows', exact: true }).click();
   await page
     .getByLabel('Paste from a spreadsheet', { exact: true })
     .fill('2026-12-01\tcredit\t2.000\tBulk one\n2026-12-02\tdebit\t0.001\tBulk two');
   await page.getByRole('button', { name: 'Add pasted rows', exact: true }).click();
   await page.getByRole('button', { name: 'Duplicate entry 1', exact: true }).click();
-  await page.locator('.batch-row').nth(2).getByLabel('Date', { exact: true }).fill('2026-12-03');
+  await page.getByLabel('Date for entry 2', { exact: true }).fill('2026-12-03');
   await page.evaluate(() => localStorage.setItem('fixture.failWrite', '1'));
   await page.getByRole('button', { name: 'Save 3 entries', exact: true }).click();
   await page.getByRole('alert').filter({ hasText: 'Simulated disk failure' }).waitFor();
@@ -217,7 +221,7 @@ try {
   );
   await page.evaluate(() => localStorage.removeItem('fixture.failWrite'));
   await page.getByRole('button', { name: 'Save 3 entries', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Bulk entry', exact: true }).waitFor({ state: 'hidden' });
+  await page.getByRole('dialog', { name: 'New entries', exact: true }).waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'CSV import / export', exact: true }).click();
   const csvDialog = page.getByRole('dialog', { name: 'Import and export CSV', exact: true });
   const csvFile = csvDialog.getByLabel('CSV file', { exact: true });
@@ -300,17 +304,65 @@ try {
     ),
     6,
   );
+  await page.getByRole('checkbox', { name: 'Select CSV test credit', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Select CSV test debit', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit 2 entries', exact: true }).click();
+  const debitRow = await page
+    .locator('.entry-description')
+    .evaluateAll((inputs) => inputs.findIndex((input) => input.value === 'CSV test debit'));
+  await page
+    .getByLabel(`Description for entry ${debitRow + 1}`, { exact: true })
+    .fill('CSV test debit fixed');
+  await page.getByRole('button', { name: 'Save 2 entries', exact: true }).click();
+  await page.getByText('CSV test debit fixed', { exact: true }).waitFor();
+  const sidebar = page.locator('aside.sidebar');
+  for (const [link, heading] of [
+    ['Overview', /^Good (morning|afternoon|evening)/],
+    ['All entries', 'All entries'],
+    ['Accounts', 'Accounts'],
+    ['Monthly reports', 'Monthly reports'],
+    ['Share files', 'Share files'],
+    ['Settings', 'Settings'],
+  ]) {
+    await sidebar.getByRole('link', { name: link, exact: true }).click();
+    await page
+      .getByRole('heading', { level: 1, name: heading, exact: typeof heading === 'string' })
+      .waitFor();
+  }
+  await sidebar.getByRole('link', { name: /Everyday wallet/ }).click();
+  await page.getByRole('heading', { level: 1, name: 'Everyday wallet', exact: true }).waitFor();
+  await sidebar.getByRole('link', { name: 'VaultLedger', exact: true }).click();
+  await page.getByRole('heading', { level: 1, name: /^Good/ }).waitFor();
+  await sidebar.getByRole('button', { name: 'Lock vault', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+  assert.equal(
+    await page.evaluate(() => {
+      const card = document.querySelector('.sidebar-identity').getBoundingClientRect();
+      return card.bottom <= innerHeight && card.top >= 0;
+    }),
+    true,
+    'The vault card stays in view',
+  );
+  await page.mouse.wheel(0, 4000);
+  assert.equal(
+    await page.evaluate(
+      () =>
+        document.querySelector('.sidebar-identity').getBoundingClientRect().bottom <= innerHeight,
+    ),
+    true,
+    'The vault card stays in view after scrolling the page',
+  );
   await nav('Overview');
   await page.getByRole('button', { name: 'New entry', exact: true }).click();
-  assert.match(
-    await page.getByRole('combobox', { name: 'Transaction type', exact: true }).textContent(),
-    /Received/,
+  assert.equal(
+    await page
+      .getByRole('group', { name: 'Type for entry 1', exact: true })
+      .getByRole('button', { name: 'Credit', exact: true })
+      .getAttribute('aria-pressed'),
+    'true',
   );
   await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Discard changes', exact: true })
-    .click();
+  await page.getByRole('dialog', { name: 'New entries', exact: true }).waitFor({ state: 'hidden' });
   await page.keyboard.press('Control+k');
   assert.equal(
     await page
@@ -336,10 +388,10 @@ try {
   );
   await nav('Overview');
   await page.getByRole('button', { name: 'Add something to pay or receive', exact: true }).click();
-  await page.getByLabel('Amount', { exact: true }).fill('1.250');
-  await page.getByLabel('Description', { exact: true }).fill('Upcoming QA bill');
-  await page.getByLabel('Due date', { exact: true }).fill('2026-12-20');
-  await page.getByRole('button', { name: 'Save transaction', exact: true }).click();
+  await page.getByLabel('Amount for entry 1', { exact: true }).fill('1.250');
+  await page.getByLabel('Description for entry 1', { exact: true }).fill('Upcoming QA bill');
+  await page.getByLabel('Due date for entry 1', { exact: true }).fill('2026-12-20');
+  await page.getByRole('button', { name: 'Save 1 entry', exact: true }).click();
   await page.getByRole('button', { name: 'Mark as paid: Upcoming QA bill', exact: true }).waitFor();
   assert.match(await page.locator('.ov-balance-value').textContent(), /27\.000/);
   await page.reload();
@@ -453,16 +505,14 @@ try {
     .getByRole('link', { name: 'Open account ledger', exact: true })
     .click();
   await balance('30.000');
-  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
-  await page.getByLabel('Description', { exact: true }).fill('Unsaved');
+  await page.getByRole('button', { name: 'New entry', exact: true }).click();
+  await page.getByLabel('Description for entry 1', { exact: true }).fill('Unsaved');
   await page.keyboard.press('Escape');
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Discard changes', exact: true })
     .click();
-  await page
-    .getByRole('dialog', { name: 'Add transaction', exact: true })
-    .waitFor({ state: 'hidden' });
+  await page.getByRole('dialog', { name: 'New entries', exact: true }).waitFor({ state: 'hidden' });
   await page.screenshot({ path: resolve('artifacts/local-vault-desktop.png') });
   await page.setViewportSize({ width: 430, height: 860 });
   await page.getByRole('button', { name: 'Open navigation', exact: true }).click();

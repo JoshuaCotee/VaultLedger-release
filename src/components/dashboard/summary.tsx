@@ -19,11 +19,11 @@ export function ReportSummary({
         <strong>{displayMoney(opening, currency)}</strong>
       </div>
       <div className="metric">
-        <span>Received</span>
+        <span>Credit</span>
         <strong className="credit-text">+{displayMoney(credits, currency)}</strong>
       </div>
       <div className="metric">
-        <span>Paid</span>
+        <span>Debit</span>
         <strong className="debit-text">−{displayMoney(debits, currency)}</strong>
       </div>
       <div className="metric">

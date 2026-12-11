@@ -4844,3 +4844,198 @@ tr:hover .ov-quick,
   gap: 8px;
   align-items: center;
 }
+/* The sidebar fills the window: brand on top, the vault card pinned at the
+   bottom, and only the links between them scroll when they run long. */
+.sidebar {
+  overflow: hidden;
+}
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  scrollbar-width: thin;
+}
+.sidebar-bottom {
+  flex: none;
+}
+.navigation-drawer .drawer-body {
+  min-height: 0;
+}
+
+/* Entries sheet: one modal for adding and editing, a row per entry. */
+.modal:has(.entries-dialog) {
+  max-width: 980px;
+}
+.entries-dialog {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.entries-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: min(60svh, 640px);
+  overflow-y: auto;
+}
+.entry-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 8px 10px;
+  padding: 14px 24px 14px 18px;
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid transparent;
+}
+.entry-row:last-child {
+  border-bottom: 0;
+}
+.entry-row.is-credit {
+  border-left-color: color-mix(in srgb, var(--received) 70%, transparent);
+}
+.entry-row.is-debit {
+  border-left-color: color-mix(in srgb, var(--paid) 70%, transparent);
+}
+.entry-row:focus-within {
+  background: color-mix(in srgb, var(--surface-soft) 60%, transparent);
+}
+.entry-n {
+  grid-row: span 2;
+  padding-top: 12px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.entry-main {
+  display: grid;
+  grid-template-columns: auto minmax(130px, 170px) minmax(0, 1fr) 150px;
+  gap: 8px;
+  align-items: center;
+}
+.entry-type {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  height: 43px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+.entry-type button {
+  border: 0;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+.entry-type button.on.credit {
+  background: var(--received);
+  color: var(--lime-ink);
+}
+.entry-type button.on.debit {
+  background: var(--paid);
+  color: #fff;
+}
+.dark .entry-type button.on.debit {
+  color: #2a0907;
+}
+.entry-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.entry-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.entry-field .custom-select-trigger {
+  height: 34px;
+  min-width: 150px;
+  font-size: 0.8125rem;
+  padding: 0 10px;
+  border-radius: 9px;
+}
+.entry-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+.entry-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 2px;
+}
+.ov-quick.visible {
+  opacity: 1;
+}
+.entry-note {
+  grid-column: 2;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--received);
+}
+.entries-tools {
+  display: flex;
+  gap: 8px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--border);
+}
+.entries-paste {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 0 24px 14px;
+}
+.entries-paste .field {
+  width: 100%;
+}
+.entries-error {
+  margin: 0;
+  padding: 10px 24px;
+}
+@media (max-width: 760px) {
+  .entry-main {
+    grid-template-columns: 1fr 1fr;
+  }
+  .entry-description,
+  .entry-type {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Selecting rows in a ledger table for bulk edit. */
+.selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 23px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--received-soft) 45%, transparent);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.selection-bar span {
+  margin-right: auto;
+}
+.ledger-table td:first-child .custom-checkbox {
+  vertical-align: middle;
+}
+.entry-field > span {
+  white-space: nowrap;
+}
+:root:not(.dark) .entry-type button.on.credit {
+  color: #fff;
+}

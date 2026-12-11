@@ -208,11 +208,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <VaultMark />
             <span>VaultLedger</span>
           </Link>
-          <div className="nav-group">
-            <div className="nav-heading">Workspace</div>
-            {nav}
+          <div className="sidebar-scroll">
+            <div className="nav-group">
+              <div className="nav-heading">Workspace</div>
+              {nav}
+            </div>
+            {accountList}
           </div>
-          {accountList}
           <div className="sidebar-bottom">
             <div className="sidebar-support">
               <Button type="button" variant="ghost" size="small" onClick={openSupport}>

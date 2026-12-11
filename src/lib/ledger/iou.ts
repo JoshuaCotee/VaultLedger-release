@@ -116,3 +116,27 @@ export function balancesWithOwner(transactions: Transaction[], accounts: Account
   }
   return [...byPerson.values()].filter((r) => r.net !== 0n);
 }
+/**
+ * Payments made for a person with someone else's money. They count as that
+ * person's spending in their view, but not against their balance: the payer's
+ * money paid for them, and the IOU tracks the payback.
+ */
+export function paidForPerson(
+  transactions: Transaction[],
+  accounts: Account[],
+  person: string,
+  from: string,
+  to: string,
+) {
+  return transactions.filter((t) => {
+    if (t.type !== 'debit' || isPending(t) || t.paidFor === undefined) return false;
+    if (t.date < from || t.date > to || !same(t.paidFor, person)) return false;
+    return !same(
+      entryPerson(
+        t,
+        accounts.find((a) => a.id === t.accountId),
+      ),
+      person,
+    );
+  });
+}

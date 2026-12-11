@@ -20,7 +20,7 @@ import { useVault } from '@/components/vault/context';
 import { PageHeader, MonthPicker } from '../layout/page';
 import { ReportSummary } from '../dashboard/summary';
 import { PrivateTransactionTable } from '../transactions/transaction-table';
-import { TransactionForm } from '../transactions/transaction-form';
+import { EntriesDialog } from '../transactions/entries-dialog';
 import { Button } from '../ui/button';
 import { Badge, Confirm, Modal, Field, Input, Spinner } from '../ui/controls';
 import { AccountForm } from './account-form';
@@ -115,7 +115,7 @@ export function AccountDetail({ id }: { id: string }) {
               <Pencil size={16} /> Edit account
             </Button>
             <Button disabled={account.archived} onClick={() => setAdd(true)}>
-              <Plus size={17} /> Add transaction
+              <Plus size={17} /> New entry
             </Button>
           </>
         }
@@ -253,7 +253,10 @@ export function AccountDetail({ id }: { id: string }) {
         </div>
       </section>
       <AccountForm open={edit} onOpenChange={setEdit} account={account} />
-      <TransactionForm open={add} onOpenChange={setAdd} accountId={id} />
+      <EntriesDialog
+        start={add ? { mode: 'new', accountId: id } : null}
+        onClose={() => setAdd(false)}
+      />
       <Modal
         open={reconcile}
         onOpenChange={setReconcile}

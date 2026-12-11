@@ -20,13 +20,12 @@ import { PersonSwitch, usePersonView } from '../layout/person-view';
 import { entryPerson, hasMoneyIn, personView } from '@/lib/ledger/people';
 import { Button } from '../ui/button';
 import { Empty } from '../ui/controls';
-import { TransactionForm } from '../transactions/transaction-form';
+import { EntriesDialog, type EntriesStart } from '../transactions/entries-dialog';
 import { useSettle } from '../transactions/use-settle';
 import { EntryIcon } from '../transactions/entry-icon';
 import { OwedCard, SettleDialog } from './owed';
-import { isIou } from '@/lib/ledger/iou';
+import { isIou, paidForPerson } from '@/lib/ledger/iou';
 import { toast } from 'sonner';
-type Draft = { type: 'credit' | 'debit'; pending: boolean };
 type Filter = 'all' | 'credit' | 'debit';
 const DAY = 86_400_000;
 function greeting() {
@@ -80,9 +79,8 @@ export function Overview() {
     settle = useSettle(),
     now = today(),
     [month, setMonth] = useState(now.slice(0, 7)),
-    [draft, setDraft] = useState<Draft | null>(null),
+    [sheet, setSheet] = useState<EntriesStart | null>(null),
     [filter, setFilter] = useState<Filter>('all'),
-    [editing, setEditing] = useState<Transaction>(),
     [settleOne, setSettleOne] = useState<Transaction>();
   const { person } = usePersonView(),
     usable = v.accounts.some((a) => !a.archived);
@@ -128,9 +126,27 @@ export function Overview() {
         .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)),
       mainIds = new Set(active.filter((a) => a.currency === currency).map((a) => a.id)),
       open = pendingTotals(pending.filter((t) => mainIds.has(t.accountId))),
-      recent = entries
-        .filter((t) => !isPending(t) && t.date >= range.from && t.date <= range.to)
-        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+      // In one person's view, what others paid for them is their spending too.
+      paidFor =
+        person === null
+          ? []
+          : paidForPerson(
+              v.transactions.filter(
+                (t) => v.accounts.find((a) => a.id === t.accountId)?.currency === currency,
+              ),
+              v.accounts,
+              person,
+              range.from,
+              range.to,
+            ),
+      recent = [
+        ...entries.filter((t) => !isPending(t) && t.date >= range.from && t.date <= range.to),
+        ...paidFor,
+      ].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+    for (const t of paidFor) {
+      paid += BigInt(t.amount);
+      paidCount++;
+    }
     const main = totals.get(currency || '') || 0n;
     return {
       currency,
@@ -143,10 +159,11 @@ export function Overview() {
       pending,
       open,
       recent,
+      paidForIds: new Set(paidFor.map((t) => t.id)),
       after: main + BigInt(open.toReceive) - BigInt(open.toPay),
       todayCount: entries.filter((t) => !isPending(t) && t.date === now).length,
     };
-  }, [active, v.transactions, month, now, person]);
+  }, [active, v.accounts, v.transactions, month, now, person]);
   const account = (t: Transaction) => v.accounts.find((a) => a.id === t.accountId);
   const name = v.preferences?.name.trim().split(/\s+/)[0];
   const rows = data.recent.filter((t) => filter === 'all' || t.type === filter).slice(0, 8);
@@ -171,7 +188,10 @@ export function Overview() {
       </header>
       <TopbarActions>
         <MonthPicker value={month} onChange={setMonth} />
-        <Button onClick={() => setDraft({ type: 'credit', pending: false })} disabled={!usable}>
+        <Button
+          onClick={() => setSheet({ mode: 'new', type: 'credit', pending: false })}
+          disabled={!usable}
+        >
           <Plus size={17} /> New entry
         </Button>
       </TopbarActions>
@@ -222,22 +242,24 @@ export function Overview() {
                 <button
                   type="button"
                   className="ov-pill"
-                  onClick={() => setDraft({ type: 'credit', pending: false })}
+                  aria-label="Add a credit"
+                  onClick={() => setSheet({ mode: 'new', type: 'credit', pending: false })}
                 >
                   <span className="ov-pill-icon in">
                     <ArrowDown size={14} strokeWidth={2.6} />
                   </span>
-                  I received
+                  Credit
                 </button>
                 <button
                   type="button"
                   className="ov-pill"
-                  onClick={() => setDraft({ type: 'debit', pending: false })}
+                  aria-label="Add a debit"
+                  onClick={() => setSheet({ mode: 'new', type: 'debit', pending: false })}
                 >
                   <span className="ov-pill-icon out">
                     <ArrowUp size={14} strokeWidth={2.6} />
                   </span>
-                  I paid
+                  Debit
                 </button>
               </div>
             </section>
@@ -246,7 +268,7 @@ export function Overview() {
               <div className="ov-figure">
                 <span className="ov-key">
                   <i className="ov-dot in" />
-                  Received {isThisMonth ? 'this month' : `in ${monthLabel(month)}`}
+                  Credit {isThisMonth ? 'this month' : `in ${monthLabel(month)}`}
                 </span>
                 <strong className="credit-text">
                   +{displayMoney(data.received, data.currency)}
@@ -259,7 +281,7 @@ export function Overview() {
               <div className="ov-figure">
                 <span className="ov-key">
                   <i className="ov-dot out" />
-                  Paid {isThisMonth ? 'this month' : `in ${monthLabel(month)}`}
+                  Debit {isThisMonth ? 'this month' : `in ${monthLabel(month)}`}
                 </span>
                 <strong className="debit-text">−{displayMoney(data.paid, data.currency)}</strong>
                 <span className="ov-note">
@@ -334,8 +356,8 @@ export function Overview() {
                   {(
                     [
                       ['all', 'All'],
-                      ['credit', 'Received'],
-                      ['debit', 'Paid'],
+                      ['credit', 'Credit'],
+                      ['debit', 'Debit'],
                     ] as const
                   ).map(([value, label]) => (
                     <button
@@ -386,6 +408,12 @@ export function Overview() {
                                     {person === null && entryPerson(t, a) && (
                                       <span className="person-chip">{entryPerson(t, a)}</span>
                                     )}
+                                    {data.paidForIds.has(t.id) && (
+                                      <span className="person-chip">
+                                        paid by{' '}
+                                        {entryPerson(t, a) || (name ? `${name} (you)` : 'you')}
+                                      </span>
+                                    )}
                                   </strong>
                                   {detail && <span>{detail}</span>}
                                 </span>
@@ -411,7 +439,7 @@ export function Overview() {
                                 aria-label={`Edit ${t.description}`}
                                 title="Edit"
                                 disabled={v.working || a?.archived}
-                                onClick={() => setEditing(t)}
+                                onClick={() => setSheet({ mode: 'edit', entries: [t] })}
                               >
                                 <Pencil size={14} />
                               </button>
@@ -426,7 +454,7 @@ export function Overview() {
                 <Empty
                   icon={ReceiptText}
                   title="Nothing here yet"
-                  description={`No ${filter === 'credit' ? 'money received' : filter === 'debit' ? 'payments' : 'entries'} in ${monthLabel(month)}.`}
+                  description={`No ${filter === 'credit' ? 'credits' : filter === 'debit' ? 'debits' : 'entries'} in ${monthLabel(month)}.`}
                 />
               )}
             </section>
@@ -491,7 +519,7 @@ export function Overview() {
                           aria-label={`Edit ${t.description}`}
                           title="Edit"
                           disabled={v.working || a?.archived}
-                          onClick={() => setEditing(t)}
+                          onClick={() => setSheet({ mode: 'edit', entries: [t] })}
                         >
                           <Pencil size={14} />
                         </button>
@@ -505,7 +533,7 @@ export function Overview() {
               <button
                 type="button"
                 className="ov-add"
-                onClick={() => setDraft({ type: 'debit', pending: true })}
+                onClick={() => setSheet({ mode: 'new', type: 'debit', pending: true })}
               >
                 <Plus size={15} /> Add something to pay or receive
               </button>
@@ -513,26 +541,12 @@ export function Overview() {
           </div>
         </>
       )}
-      <TransactionForm
-        open={Boolean(draft)}
-        onOpenChange={(open) => {
-          if (!open) setDraft(null);
-        }}
-        defaultType={draft?.type}
-        defaultPending={draft?.pending}
-      />
+      <EntriesDialog start={sheet} onClose={() => setSheet(null)} />
       <SettleDialog
         title={settleOne ? settleOne.description.split(' · ')[0] : ''}
         items={settleOne ? [settleOne] : []}
         currency={settleOne ? account(settleOne)?.currency || 'USD' : 'USD'}
         onClose={() => setSettleOne(undefined)}
-      />
-      <TransactionForm
-        open={Boolean(editing)}
-        transaction={editing}
-        onOpenChange={(open) => {
-          if (!open) setEditing(undefined);
-        }}
       />
     </div>
   );
