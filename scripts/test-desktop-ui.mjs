@@ -300,6 +300,89 @@ try {
     ),
     6,
   );
+  await nav('Overview');
+  await page.getByRole('button', { name: 'New entry', exact: true }).click();
+  assert.match(
+    await page.getByRole('combobox', { name: 'Transaction type', exact: true }).textContent(),
+    /Received/,
+  );
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Discard changes', exact: true })
+    .click();
+  await page.keyboard.press('Control+k');
+  assert.equal(
+    await page
+      .getByRole('searchbox', { name: 'Search entries', exact: true })
+      .evaluate((input) => input === document.activeElement),
+    true,
+  );
+  await page.getByRole('searchbox', { name: 'Search entries', exact: true }).fill('First credit');
+  await page.getByRole('searchbox', { name: 'Search entries', exact: true }).press('Enter');
+  await page.waitForFunction(
+    () =>
+      document.querySelector('input[aria-label="Search transactions"]')?.value === 'First credit',
+  );
+  assert.equal(await page.locator('.ledger-table tbody tr').count(), 1);
+  await page.getByRole('searchbox', { name: 'Search entries', exact: true }).fill('CSV test');
+  await page.getByRole('searchbox', { name: 'Search entries', exact: true }).press('Enter');
+  await page.waitForFunction(
+    () => document.querySelectorAll('.ledger-table tbody tr').length === 2,
+  );
+  await page.getByRole('searchbox', { name: 'Search entries', exact: true }).press('Enter');
+  await page.waitForFunction(
+    () => document.querySelectorAll('.ledger-table tbody tr').length === 6,
+  );
+  await nav('Overview');
+  await page.getByRole('button', { name: 'Add something to pay or receive', exact: true }).click();
+  await page.getByLabel('Amount', { exact: true }).fill('1.250');
+  await page.getByLabel('Description', { exact: true }).fill('Upcoming QA bill');
+  await page.getByLabel('Due date', { exact: true }).fill('2026-12-20');
+  await page.getByRole('button', { name: 'Save transaction', exact: true }).click();
+  await page.getByRole('button', { name: 'Mark as paid: Upcoming QA bill', exact: true }).waitFor();
+  assert.match(await page.locator('.ov-balance-value').textContent(), /27\.000/);
+  await page.reload();
+  await unlock();
+  await page.getByRole('button', { name: 'Mark as paid: Upcoming QA bill', exact: true }).waitFor();
+  assert.match(await page.locator('.ov-balance-value').textContent(), /27\.000/);
+  for (const viewport of [
+    { width: 1600, height: 1000 },
+    { width: 1280, height: 900 },
+    { width: 430, height: 860 },
+    { width: 400, height: 600 },
+  ]) {
+    await page.setViewportSize(viewport);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1),
+      false,
+      `Redesigned dashboard fits ${viewport.width}px`,
+    );
+    assert.ok(
+      await page.locator('.ov-rule').evaluateAll((rules) =>
+        rules.every((rule) => {
+          const row = rule.getBoundingClientRect();
+          const panel = rule.parentElement.getBoundingClientRect();
+          return (
+            Math.abs(row.left - panel.left - 1) <= 1 && Math.abs(panel.right - row.right - 1) <= 1
+          );
+        }),
+      ),
+      'Overview section dividers meet the panel edges',
+    );
+    await page.screenshot({
+      path: resolve(`artifacts/redesign-${viewport.width}x${viewport.height}.png`),
+      fullPage: true,
+    });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole('button', { name: 'Mark as paid: Upcoming QA bill', exact: true }).click();
+  await page.waitForFunction(() =>
+    document.querySelector('.ov-balance-value')?.textContent?.includes('25.750'),
+  );
+  await nav('All entries');
+  await page.getByRole('button', { name: 'Delete Upcoming QA bill', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm', exact: true }).click();
   await nav('Settings');
   assert.equal(
     await page.getByText('Readable export', { exact: true }).count(),

@@ -4,6 +4,7 @@ import { useTheme } from 'next-themes';
 import { Download, Fingerprint, History, KeyRound, Volume2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { native, type StorageLocationInfo } from '@/lib/desktop/native';
+import { appVersion } from '@/lib/app-version';
 import { previewLockSound } from '@/hooks/use-vault-lock';
 import { useVault } from '../vault/context';
 import { PageHeader } from '../layout/page';
@@ -195,7 +196,7 @@ export function LocalSettings() {
             <p className="muted">Like your private little ledger?</p>
             <SupportButton />
             <DeveloperButton />
-            <p className="hint">VaultLedger 1.0.0 · Windows</p>
+            <p className="hint">VaultLedger {appVersion} · Windows</p>
           </div>
         </section>
       </div>

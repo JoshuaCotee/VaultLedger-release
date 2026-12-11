@@ -15,6 +15,7 @@ import {
 import { entryLabel } from '@/lib/ledger/labels';
 import { monthLabel, today } from '@/lib/utils';
 import { MonthPicker } from '../layout/page';
+import { TopbarActions } from '../layout/topbar-slot';
 import { Button } from '../ui/button';
 import { Empty } from '../ui/controls';
 import { TransactionForm } from '../transactions/transaction-form';
@@ -32,6 +33,12 @@ function greeting() {
       : hour < 18
         ? 'Good afternoon'
         : 'Good evening';
+}
+/** "Tuesday, 8 December" */
+function longDate(date: Date) {
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('en-US', options).format(date);
+  return `${part({ weekday: 'long' })}, ${date.getDate()} ${part({ month: 'long' })}`;
 }
 function shortDate(date: string, now: string) {
   if (date === now) return 'Today';
@@ -132,25 +139,20 @@ export function Overview() {
             {name ? `, ${name}` : ''}
           </h1>
           <p className="muted">
-            {new Intl.DateTimeFormat('en-US', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-            }).format(new Date())}{' '}
-            · {data.todayCount} {data.todayCount === 1 ? 'entry' : 'entries'} today ·{' '}
-            {data.pending.length} still open
+            {longDate(new Date())} · {data.todayCount} {data.todayCount === 1 ? 'entry' : 'entries'}{' '}
+            today · {data.pending.length} still open
           </p>
         </div>
-        <div className="page-actions">
-          <MonthPicker value={month} onChange={setMonth} />
-          <Button
-            onClick={() => setDraft({ type: 'credit', pending: false })}
-            disabled={!active.length}
-          >
-            <Plus size={17} /> Add transaction
-          </Button>
-        </div>
       </header>
+      <TopbarActions>
+        <MonthPicker value={month} onChange={setMonth} />
+        <Button
+          onClick={() => setDraft({ type: 'credit', pending: false })}
+          disabled={!active.length}
+        >
+          <Plus size={17} /> New entry
+        </Button>
+      </TopbarActions>
 
       {!active.length || !data.currency ? (
         <div className="card">
@@ -318,34 +320,62 @@ export function Overview() {
                 </div>
               </header>
               {rows.length ? (
-                <ul className="ov-entries">
-                  {rows.map((t) => {
-                    const a = account(t),
-                      incoming =
-                        t.type === 'credit' || (t.type === 'adjustment' && BigInt(t.amount) > 0n),
-                      amount = BigInt(t.amount) < 0n ? -BigInt(t.amount) : BigInt(t.amount);
-                    return (
-                      <li key={t.id}>
-                        <span className={`ov-icon ${incoming ? 'in' : 'out'}`} aria-hidden="true">
-                          {incoming ? <ArrowDown size={15} /> : <ArrowUp size={15} />}
-                        </span>
-                        <span className="ov-what">
-                          <strong>{t.description}</strong>
-                          <span>{t.reference || a?.name}</span>
-                        </span>
-                        <span className="ov-meta">{t.reference ? a?.name : ''}</span>
-                        <span className="ov-meta">{shortDate(t.date, now)}</span>
-                        <span className={`badge badge-${incoming ? 'credit' : 'debit'}`}>
-                          {entryLabel(t)}
-                        </span>
-                        <strong className={`money ${incoming ? 'credit-text' : 'debit-text'}`}>
-                          {incoming ? '+' : '−'}
-                          {a ? displayMoney(amount, a.currency) : ''}
-                        </strong>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <div className="ov-table-scroll">
+                  <table className="ov-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Details</th>
+                        <th scope="col">Account</th>
+                        <th scope="col">Date</th>
+                        <th scope="col">Type</th>
+                        <th scope="col" className="ov-num">
+                          Amount
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((t) => {
+                        const a = account(t),
+                          incoming =
+                            t.type === 'credit' ||
+                            (t.type === 'adjustment' && BigInt(t.amount) > 0n),
+                          amount = BigInt(t.amount) < 0n ? -BigInt(t.amount) : BigInt(t.amount),
+                          detail = t.reference || t.notes.split('\n')[0];
+                        return (
+                          <tr key={t.id}>
+                            <td>
+                              <div className="ov-detail">
+                                <span
+                                  className={`ov-icon ${incoming ? 'in' : 'out'}`}
+                                  aria-hidden="true"
+                                >
+                                  {incoming ? <ArrowDown size={15} /> : <ArrowUp size={15} />}
+                                </span>
+                                <span className="ov-what">
+                                  <strong>{t.description}</strong>
+                                  {detail && <span>{detail}</span>}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="ov-meta">{a?.name}</td>
+                            <td className="ov-meta">{shortDate(t.date, now)}</td>
+                            <td>
+                              <span className={`badge badge-${incoming ? 'credit' : 'debit'}`}>
+                                {entryLabel(t)}
+                              </span>
+                            </td>
+                            <td
+                              className={`ov-num money ${incoming ? 'credit-text' : 'debit-text'}`}
+                            >
+                              {incoming ? '+' : '−'}
+                              {a ? displayMoney(amount, a.currency) : ''}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               ) : (
                 <Empty
                   icon={ReceiptText}
@@ -353,11 +383,6 @@ export function Overview() {
                   description={`No ${filter === 'credit' ? 'money received' : filter === 'debit' ? 'payments' : 'entries'} in ${monthLabel(month)}.`}
                 />
               )}
-              <footer className="ov-panel-foot">
-                <Link href="/transactions" className="text-link">
-                  See all entries
-                </Link>
-              </footer>
             </section>
 
             <section className="card ov-panel" aria-labelledby="ov-upcoming">
@@ -399,7 +424,12 @@ export function Overview() {
                         <span className="ov-what">
                           <strong>{t.description}</strong>
                           <span className={overdue ? 'ov-overdue' : undefined}>
-                            {incoming ? 'To receive' : 'To pay'} · {dueText(t.date, now)}
+                            {overdue
+                              ? `Overdue ${dueText(t.date, now).slice(8)}`
+                              : incoming
+                                ? 'To be received'
+                                : 'To be paid'}
+                            {a ? ` · ${a.name}` : ''}
                           </span>
                         </span>
                         <strong className={`ov-due ${incoming ? 'in' : 'out'}`}>

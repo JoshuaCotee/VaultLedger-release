@@ -12,6 +12,7 @@ export const csvColumns = [
   'currency',
   'previous_balance',
   'new_balance',
+  'status',
 ] as const;
 export const csvHeader = csvColumns.join(',');
 export const csvLimit = 5 * 1024 * 1024;
@@ -40,6 +41,7 @@ export function transactionCsv(entries: TransactionData[], currency: string): st
           currency,
           t.reconciliation ? decimalMoney(t.reconciliation.previousBalance, currency) : '',
           t.reconciliation ? decimalMoney(t.reconciliation.newBalance, currency) : '',
+          t.status || '',
         ]),
       },
       { newline: '\r\n' },
@@ -97,6 +99,8 @@ export function parseTransactionCsv(text: string, currency: string): Transaction
       if (!isoDate.safeParse(date).success)
         throw new Error('Use a valid YYYY-MM-DD or MM/DD/YYYY date.');
       const type = value.type.trim().toLowerCase();
+      const status = value.status?.trim().toLowerCase();
+      if (status && status !== 'pending') throw new Error('Status must be pending or blank.');
       const reconciliation =
         type === 'adjustment'
           ? {
@@ -108,6 +112,7 @@ export function parseTransactionCsv(text: string, currency: string): Transaction
         throw new Error('Balance columns are only for adjustments.');
       const result = transactionSchema.safeParse({
         type,
+        ...(status === 'pending' ? { status } : {}),
         amount: parseMoney(value.amount.trim(), currency, type === 'adjustment'),
         date,
         description: unprotect(value.description),
@@ -131,6 +136,7 @@ export function uniqueCsvEntries(entries: TransactionData[], existing: Transacti
     JSON.stringify([
       t.date,
       t.type,
+      t.status,
       t.amount,
       t.description,
       t.reference,

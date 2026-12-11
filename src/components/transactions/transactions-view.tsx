@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { useVault } from '@/components/vault/context';
 import { PageHeader } from '../layout/page';
@@ -9,16 +9,18 @@ import { PrivateTransactionTable } from './transaction-table';
 import { TransactionForm } from './transaction-form';
 import { BatchForm } from './batch-form';
 import { CsvDialog } from './csv-dialog';
+import { onSearch, takeSearch } from '@/lib/search-handoff';
 export function TransactionsView() {
   const v = useVault(),
     [add, setAdd] = useState(false),
     [batch, setBatch] = useState(false),
     [csv, setCsv] = useState(false),
-    [search, setSearch] = useState(''),
+    [search, setSearch] = useState(takeSearch),
     [account, setAccount] = useState('all'),
     [type, setType] = useState('all'),
     [from, setFrom] = useState(''),
     [to, setTo] = useState('');
+  useEffect(() => onSearch(setSearch), []);
   const rows = v.transactions.filter(
     (t) =>
       (account === 'all' || t.accountId === account) &&
@@ -28,7 +30,7 @@ export function TransactionsView() {
           : t.type === type && t.status !== 'pending')) &&
       (!from || t.date >= from) &&
       (!to || t.date <= to) &&
-      `${t.description} ${t.reference} ${t.notes} ${t.date}`
+      `${t.description} ${t.reference} ${t.notes} ${t.date} ${v.accounts.find((a) => a.id === t.accountId)?.name || ''}`
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
@@ -61,7 +63,7 @@ export function TransactionsView() {
             <Search size={17} />
             <Input
               aria-label="Search transactions"
-              placeholder="Search descriptions, references, or notes…"
+              placeholder="Search descriptions, references, notes or accounts…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
