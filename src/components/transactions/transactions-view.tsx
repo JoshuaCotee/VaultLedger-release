@@ -4,7 +4,7 @@ import { Plus, Search } from 'lucide-react';
 import { useVault } from '@/components/vault/context';
 import { PageHeader } from '../layout/page';
 import { PersonSwitch, usePersonView } from '../layout/person-view';
-import { belongsTo } from '@/lib/ledger/people';
+import { entryFor, hasMoneyIn } from '@/lib/ledger/people';
 import { Button } from '../ui/button';
 import { Field, Input, Select } from '../ui/controls';
 import { PrivateTransactionTable } from './transaction-table';
@@ -24,12 +24,17 @@ export function TransactionsView() {
     [to, setTo] = useState('');
   useEffect(() => onSearch(setSearch), []);
   const { person } = usePersonView(),
-    shown = v.accounts.filter((a) => belongsTo(a, person)),
+    shown = v.accounts.filter((a) => hasMoneyIn(a, v.transactions, person)),
     shownIds = new Set(shown.map((a) => a.id));
   const picked = shownIds.has(account) ? account : 'all';
   const rows = v.transactions.filter(
     (t) =>
       shownIds.has(t.accountId) &&
+      entryFor(
+        t,
+        v.accounts.find((a) => a.id === t.accountId),
+        person,
+      ) &&
       (picked === 'all' || t.accountId === picked) &&
       (type === 'all' ||
         (type === 'pending'

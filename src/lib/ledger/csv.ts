@@ -13,6 +13,7 @@ export const csvColumns = [
   'previous_balance',
   'new_balance',
   'status',
+  'person',
 ] as const;
 export const csvHeader = csvColumns.join(',');
 export const csvLimit = 5 * 1024 * 1024;
@@ -42,6 +43,7 @@ export function transactionCsv(entries: TransactionData[], currency: string): st
           t.reconciliation ? decimalMoney(t.reconciliation.previousBalance, currency) : '',
           t.reconciliation ? decimalMoney(t.reconciliation.newBalance, currency) : '',
           t.status || '',
+          protect(t.person || ''),
         ]),
       },
       { newline: '\r\n' },
@@ -113,6 +115,7 @@ export function parseTransactionCsv(text: string, currency: string): Transaction
       const result = transactionSchema.safeParse({
         type,
         ...(status === 'pending' ? { status } : {}),
+        ...(value.person?.trim() ? { person: unprotect(value.person).trim() } : {}),
         amount: parseMoney(value.amount.trim(), currency, type === 'adjustment'),
         date,
         description: unprotect(value.description),
@@ -137,6 +140,7 @@ export function uniqueCsvEntries(entries: TransactionData[], existing: Transacti
       t.date,
       t.type,
       t.status,
+      t.person || '',
       t.amount,
       t.description,
       t.reference,

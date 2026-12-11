@@ -6,13 +6,24 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from '@/lib/validation';
 import { toast } from 'sonner';
 import { Save, Plus } from 'lucide-react';
-import { isoDate, type Transaction } from '@/lib/ledger/model';
+import { isoDate, type Transaction, type TransactionData } from '@/lib/ledger/model';
+import { iouFor } from '@/lib/ledger/iou';
 import { parseMoney, decimalMoney } from '@/lib/ledger/calculate';
-import { today } from '@/lib/utils';
+import { addDays, today } from '@/lib/utils';
 import { useVault } from '@/components/vault/context';
-import { Modal, Field, Input, Select, Textarea, Spinner, DiscardButton } from '../ui/controls';
+import {
+  Checkbox,
+  Modal,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  Spinner,
+  DiscardButton,
+} from '../ui/controls';
 import { Button } from '../ui/button';
 import { AmountInput } from '../ui/amount-input';
+import { entryPerson, fromOption, ME, people, personOf, toOption } from '@/lib/ledger/people';
 const schema = z.object({
   accountId: z.string().uuid(),
   type: z.enum(['credit', 'debit']),
@@ -22,7 +33,12 @@ const schema = z.object({
   date: isoDate,
   reference: z.string().max(120),
   notes: z.string().max(3000),
+  person: z.string().trim().max(60),
+  paidFor: z.string().trim().max(60),
+  payback: z.boolean(),
+  expected: z.string(),
 });
+const NEW = '__new_person__';
 type Values = z.infer<typeof schema>;
 export function TransactionForm({
   open,
@@ -87,34 +103,70 @@ function TransactionFields({
       date: transaction?.date || today(),
       reference: transaction?.reference || '',
       notes: transaction?.notes || '',
+      person: transaction ? entryPerson(transaction, initial) : initial ? personOf(initial) : '',
+      paidFor:
+        transaction?.paidFor ??
+        (transaction ? entryPerson(transaction, initial) : initial ? personOf(initial) : ''),
+      payback: true,
+      expected: '',
     },
   });
+  const [newPerson, setNewPerson] = useState(false);
   const selectedId = useWatch({ control: f.control, name: 'accountId' }),
     type = useWatch({ control: f.control, name: 'type' }),
     pending = useWatch({ control: f.control, name: 'timing' }) === 'pending';
-  const selected = v.accounts.find((a) => a.id === selectedId);
+  const selected = v.accounts.find((a) => a.id === selectedId),
+    others = people(v.accounts, v.transactions),
+    me = v.preferences?.name.trim().split(/\s+/)[0],
+    personName = (p: string) => p || me || 'You',
+    paidForValue = useWatch({ control: f.control, name: 'paidFor' }),
+    whose = useWatch({ control: f.control, name: 'person' }),
+    payback = useWatch({ control: f.control, name: 'payback' }),
+    showPaidFor = type === 'debit' && !pending && !transaction?.move,
+    forOther = showPaidFor && paidForValue.trim().toLowerCase() !== whose.trim().toLowerCase();
   async function submit(values: Values, again = false) {
     setBusy(true);
     try {
       const account = v.accounts.find((a) => a.id === values.accountId);
       if (!account) throw new Error('Choose an account.');
+      const person = values.person.trim(),
+        own = person.toLowerCase() === personOf(account).toLowerCase();
       const now = new Date().toISOString();
-      await v.saveTransaction(
-        {
-          type: values.type,
-          ...(values.timing === 'pending' ? { status: 'pending' as const } : {}),
-          amount: parseMoney(values.amount, account.currency),
-          description: values.description,
-          date: values.date,
-          reference: values.reference,
-          notes: values.notes,
-          createdAt: transaction?.createdAt || now,
-          updatedAt: now,
-        },
-        account,
-        transaction,
+      const paying = values.type === 'debit' && values.timing === 'done',
+        paidFor = values.paidFor.trim(),
+        forOther = paying && paidFor.toLowerCase() !== person.toLowerCase();
+      const entry: TransactionData = {
+        type: values.type,
+        ...(values.timing === 'pending' ? { status: 'pending' as const } : {}),
+        // Only store a person when it differs from the account's, so the account default applies.
+        ...(own ? {} : { person }),
+        ...(transaction?.move ? { move: true as const } : {}),
+        ...(forOther ? { paidFor } : {}),
+        ...(transaction?.owedBy !== undefined ? { owedBy: transaction.owedBy } : {}),
+        amount: parseMoney(values.amount, account.currency),
+        description: values.description,
+        date: values.date,
+        reference: values.reference,
+        notes: values.notes,
+        createdAt: transaction?.createdAt || now,
+        updatedAt: now,
+      };
+      await v.saveTransaction(entry, account, transaction);
+      // A payment for someone else, made with this person's money, starts an IOU.
+      const iou =
+        !transaction && forOther && values.payback
+          ? iouFor(entry, person, values.expected || addDays(values.date, 14), personName, now)
+          : null;
+      if (iou) await v.saveTransaction(iou, account);
+      toast.success(
+        savedMessage(
+          iou
+            ? `Saved, and added "${iou.description.split(' · ')[0]}" to Coming up`
+            : transaction
+              ? 'Transaction updated'
+              : 'Transaction added',
+        ),
       );
-      toast.success(savedMessage(transaction ? 'Transaction updated' : 'Transaction added'));
       if (again) {
         f.reset({ ...values, amount: '', description: '', reference: '', notes: '' });
         setTimeout(() => f.setFocus('amount'), 0);
@@ -134,7 +186,18 @@ function TransactionFields({
               control={f.control}
               name="accountId"
               render={({ field }) => (
-                <Select {...field} disabled={Boolean(transaction)}>
+                <Select
+                  {...field}
+                  disabled={Boolean(transaction)}
+                  onChange={(e) => {
+                    field.onChange(e);
+                    const next = v.accounts.find((a) => a.id === e.target.value);
+                    if (next) {
+                      f.setValue('person', personOf(next));
+                      f.setValue('paidFor', personOf(next));
+                    }
+                  }}
+                >
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.person ? `${a.person}: ` : ''}
@@ -144,6 +207,71 @@ function TransactionFields({
                 </Select>
               )}
             />
+          </Field>
+        </div>
+        <div className="span-2">
+          <Field
+            label="Whose money is it?"
+            hint={
+              others.length
+                ? undefined
+                : 'Keeping money for someone else in this account? Add their name.'
+            }
+          >
+            {newPerson ? (
+              <div className="inline-field">
+                <Input
+                  {...f.register('person')}
+                  aria-label="Person's name"
+                  placeholder="e.g. Sara"
+                  maxLength={60}
+                  autoFocus
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setNewPerson(false);
+                    f.setValue('person', selected ? personOf(selected) : '');
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <Controller
+                control={f.control}
+                name="person"
+                render={({ field }) => (
+                  <Select
+                    {...field}
+                    value={toOption(
+                      others.find((p) => p.toLowerCase() === field.value.toLowerCase()) ??
+                        field.value,
+                    )}
+                    onChange={(e) => {
+                      if (e.target.value === NEW) {
+                        setNewPerson(true);
+                        f.setValue('person', '');
+                      } else {
+                        const next = fromOption(e.target.value);
+                        if (f.getValues('paidFor') === f.getValues('person'))
+                          f.setValue('paidFor', next);
+                        field.onChange(next);
+                      }
+                    }}
+                  >
+                    <option value={ME}>{me ? `${me} (you)` : 'You'}</option>
+                    {others.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                    <option value={NEW}>Someone else…</option>
+                  </Select>
+                )}
+              />
+            )}
           </Field>
         </div>
         <Field label="Transaction type">
@@ -187,6 +315,61 @@ function TransactionFields({
         >
           <Input type="date" {...f.register('date')} />
         </Field>
+        {showPaidFor && (
+          <div className="span-2 paid-for">
+            <Field label="Who was it for?">
+              <Controller
+                control={f.control}
+                name="paidFor"
+                render={({ field }) => (
+                  <Select
+                    {...field}
+                    onChange={(e) => field.onChange(fromOption(e.target.value))}
+                    value={toOption(
+                      others.find((p) => p.toLowerCase() === field.value.toLowerCase()) ??
+                        field.value,
+                    )}
+                  >
+                    <option value={ME}>{me ? `${me} (you)` : 'You'}</option>
+                    {[
+                      ...new Set([...others, ...(whose && !others.includes(whose) ? [whose] : [])]),
+                    ].map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              />
+            </Field>
+            {forOther && !transaction && (
+              <div className="payback">
+                <label className="checkbox-label">
+                  <Controller
+                    control={f.control}
+                    name="payback"
+                    render={({ field }) => (
+                      <Checkbox
+                        checked={field.value}
+                        onChange={(e) => field.onChange(e.target.checked)}
+                      />
+                    )}
+                  />
+                  <span>
+                    {paidForValue
+                      ? `${paidForValue} will pay ${whose ? whose : 'me'} back`
+                      : `I'll pay ${whose} back`}
+                  </span>
+                </label>
+                {payback && (
+                  <Field label="Expected by (optional)">
+                    <Input type="date" {...f.register('expected')} />
+                  </Field>
+                )}
+              </div>
+            )}
+          </div>
+        )}
         <div className="span-2">
           <Field label="Description" error={f.formState.errors.description?.message}>
             <Input

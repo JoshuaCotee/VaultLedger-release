@@ -17,12 +17,14 @@ import { monthLabel, today } from '@/lib/utils';
 import { MonthPicker } from '../layout/page';
 import { TopbarActions } from '../layout/topbar-slot';
 import { PersonSwitch, usePersonView } from '../layout/person-view';
-import { belongsTo } from '@/lib/ledger/people';
+import { entryPerson, hasMoneyIn, personView } from '@/lib/ledger/people';
 import { Button } from '../ui/button';
 import { Empty } from '../ui/controls';
 import { TransactionForm } from '../transactions/transaction-form';
 import { useSettle } from '../transactions/use-settle';
 import { EntryIcon } from '../transactions/entry-icon';
+import { OwedCard, SettleDialog } from './owed';
+import { isIou } from '@/lib/ledger/iou';
 import { toast } from 'sonner';
 type Draft = { type: 'credit' | 'debit'; pending: boolean };
 type Filter = 'all' | 'credit' | 'debit';
@@ -80,28 +82,41 @@ export function Overview() {
     [month, setMonth] = useState(now.slice(0, 7)),
     [draft, setDraft] = useState<Draft | null>(null),
     [filter, setFilter] = useState<Filter>('all'),
-    [editing, setEditing] = useState<Transaction>();
+    [editing, setEditing] = useState<Transaction>(),
+    [settleOne, setSettleOne] = useState<Transaction>();
   const { person } = usePersonView(),
     usable = v.accounts.some((a) => !a.archived);
   const active = useMemo(
-    () => v.accounts.filter((a) => !a.archived && belongsTo(a, person)),
-    [v.accounts, person],
+    () => v.accounts.filter((a) => !a.archived && hasMoneyIn(a, v.transactions, person)),
+    [v.accounts, v.transactions, person],
   );
   const data = useMemo(() => {
-    const ids = new Set(active.map((a) => a.id)),
-      entries = v.transactions.filter((t) => ids.has(t.accountId)),
+    // Each account narrowed to the chosen person's money (the whole account for Everyone).
+    const views = new Map(
+      active.map((a) => [
+        a.id,
+        personView(
+          a,
+          v.transactions.filter((t) => t.accountId === a.id),
+          person,
+        ),
+      ]),
+    );
+    const entries = [...views.values()].flatMap((x) => x.transactions),
       currency = mainCurrency(active),
-      range = monthRange(month),
-      byAccount = (a: Account) => entries.filter((t) => t.accountId === a.id);
+      range = monthRange(month);
     const totals = new Map<string, bigint>();
-    for (const a of active)
-      totals.set(a.currency, (totals.get(a.currency) || 0n) + BigInt(balance(a, byAccount(a))));
+    for (const { account: a, transactions } of views.values())
+      totals.set(a.currency, (totals.get(a.currency) || 0n) + BigInt(balance(a, transactions)));
     let received = 0n,
       paid = 0n,
       receivedCount = 0,
       paidCount = 0;
-    for (const a of active.filter((a) => a.currency === currency)) {
-      const r = report(a, byAccount(a), range.from, range.to);
+    for (const { account: a, transactions } of views.values()) {
+      if (a.currency !== currency) continue;
+      // Moving money between people is not income or spending for the vault as a whole.
+      const counted = person === null ? transactions.filter((t) => !t.move) : transactions;
+      const r = report(a, counted, range.from, range.to);
       received += BigInt(r.credits);
       paid += BigInt(r.debits);
       for (const t of r.transactions)
@@ -131,7 +146,7 @@ export function Overview() {
       after: main + BigInt(open.toReceive) - BigInt(open.toPay),
       todayCount: entries.filter((t) => !isPending(t) && t.date === now).length,
     };
-  }, [active, v.transactions, month, now]);
+  }, [active, v.transactions, month, now, person]);
   const account = (t: Transaction) => v.accounts.find((a) => a.id === t.accountId);
   const name = v.preferences?.name.trim().split(/\s+/)[0];
   const rows = data.recent.filter((t) => filter === 'all' || t.type === filter).slice(0, 8);
@@ -306,6 +321,9 @@ export function Overview() {
                 After everything settles: <strong>{displayMoney(data.after, data.currency)}</strong>
               </p>
             </section>
+            {person === null || person === '' ? (
+              <OwedCard currency={data.currency} now={now} />
+            ) : null}
           </div>
 
           <div className="ov-bottom">
@@ -363,7 +381,12 @@ export function Overview() {
                               <div className="ov-detail">
                                 <EntryIcon entry={t} />
                                 <span className="ov-what">
-                                  <strong>{t.description}</strong>
+                                  <strong>
+                                    {t.description}
+                                    {person === null && entryPerson(t, a) && (
+                                      <span className="person-chip">{entryPerson(t, a)}</span>
+                                    )}
+                                  </strong>
                                   {detail && <span>{detail}</span>}
                                 </span>
                               </div>
@@ -428,9 +451,11 @@ export function Overview() {
                           title={incoming ? 'Mark as received' : 'Mark as paid'}
                           disabled={v.working || a?.archived}
                           onClick={() =>
-                            void settle(t).catch((e) =>
-                              toast.error(e instanceof Error ? e.message : 'Unable to save.'),
-                            )
+                            isIou(t)
+                              ? setSettleOne(t)
+                              : void settle(t).catch((e) =>
+                                  toast.error(e instanceof Error ? e.message : 'Unable to save.'),
+                                )
                           }
                         >
                           <Check size={13} strokeWidth={3} />
@@ -453,6 +478,7 @@ export function Overview() {
                                 ? 'To be received'
                                 : 'To be paid'}
                             {a ? ` · ${a.name}` : ''}
+                            {person === null && entryPerson(t, a) ? ` · ${entryPerson(t, a)}` : ''}
                           </span>
                         </span>
                         <strong className={`ov-due ${incoming ? 'in' : 'out'}`}>
@@ -494,6 +520,12 @@ export function Overview() {
         }}
         defaultType={draft?.type}
         defaultPending={draft?.pending}
+      />
+      <SettleDialog
+        title={settleOne ? settleOne.description.split(' · ')[0] : ''}
+        items={settleOne ? [settleOne] : []}
+        currency={settleOne ? account(settleOne)?.currency || 'USD' : 'USD'}
+        onClose={() => setSettleOne(undefined)}
       />
       <TransactionForm
         open={Boolean(editing)}

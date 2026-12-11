@@ -231,6 +231,7 @@ export function CsvDialog({ onClose }: { onClose: () => void }) {
                             'Required for adjustments. Balance before correction.',
                             'Required for adjustments. Balance after correction.',
                             'Optional. pending for a future entry; blank for a completed entry.',
+                            "Optional. Whose money it is; blank uses the account's person.",
                           ][i]
                         }
                       </td>

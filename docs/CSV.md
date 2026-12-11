@@ -22,6 +22,7 @@ The first row contains column names. Order does not matter. Use a comma between 
 | `previous_balance` | Adjustments only | Signed decimal balance before the correction                                                                                 |
 | `new_balance`      | Adjustments only | Signed decimal balance after the correction                                                                                  |
 | `status`           | No               | `pending` for money still to receive or pay; leave blank for completed entries. For pending entries, `date` is the due date. |
+| `person`           | No               | Whose money it is, e.g. `Sara`. Leave blank to use the account's person (you, unless the account says otherwise).            |
 
 An adjustment amount must equal `new_balance - previous_balance`. Ordinary credits and debits leave both balance columns blank. Amounts must match the currency's decimal precision: USD has two places, JPY has zero, KWD has three. Dates must be real calendar dates.
 

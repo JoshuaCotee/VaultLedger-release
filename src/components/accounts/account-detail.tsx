@@ -25,6 +25,7 @@ import { Button } from '../ui/button';
 import { Badge, Confirm, Modal, Field, Input, Spinner } from '../ui/controls';
 import { AccountForm } from './account-form';
 import { AccountIcon } from './account-card';
+import { AccountShares } from './account-shares';
 import {
   balance,
   decimalMoney,
@@ -132,6 +133,7 @@ export function AccountDetail({ id }: { id: string }) {
           <Scale size={16} /> Reconcile balance
         </Button>
       </section>
+      <AccountShares account={account} transactions={transactions} />
       <section className="card">
         <button className="bank-toggle" onClick={() => setBank(!bank)} aria-expanded={bank}>
           <span>

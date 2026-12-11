@@ -4,7 +4,7 @@ import { Plus, Search, Landmark } from 'lucide-react';
 import { useVault } from '@/components/vault/context';
 import { PageHeader } from '../layout/page';
 import { PersonSwitch, usePersonView } from '../layout/person-view';
-import { belongsTo } from '@/lib/ledger/people';
+import { hasMoneyIn } from '@/lib/ledger/people';
 import { Button } from '../ui/button';
 import { Empty, Input, Select } from '../ui/controls';
 import { AccountCard } from './account-card';
@@ -19,7 +19,7 @@ export function AccountsView() {
   const filtered = v.accounts.filter(
     (a) =>
       a.archived === (status === 'archived') &&
-      belongsTo(a, person) &&
+      hasMoneyIn(a, v.transactions, person) &&
       `${a.name} ${a.bank.name} ${providerName(a.provider)} ${a.provider?.handle || ''}`
         .toLowerCase()
         .includes(query.toLowerCase()),

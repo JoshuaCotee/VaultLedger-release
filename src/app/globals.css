@@ -4737,3 +4737,81 @@ tr:hover .ov-quick,
     transform: none;
   }
 }
+.person-chip {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  vertical-align: 1px;
+  color: var(--text);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+.inline-field {
+  display: flex;
+  gap: 8px;
+}
+.inline-field .input {
+  flex: 1;
+}
+.shares-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.shares-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 23px;
+  border-bottom: 1px solid var(--border);
+}
+.shares-list li:last-child {
+  border-bottom: 0;
+}
+.shares-list .avatar {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: 0.6875rem;
+}
+.shares-list strong {
+  flex: 1;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.shares-list .money {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.paid-for {
+  display: grid;
+  gap: 12px;
+}
+.payback {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed color-mix(in srgb, var(--received) 45%, transparent);
+  background: color-mix(in srgb, var(--received-soft) 40%, transparent);
+}
+.ov-owed > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ov-owed .ov-settle {
+  align-self: flex-start;
+  margin-left: 20px;
+}
+.transaction-description > .ov-icon {
+  display: grid;
+  flex: none;
+  margin: 0;
+  max-width: none;
+}

@@ -18,7 +18,10 @@ export function PersonViewProvider({ children }: { children: React.ReactNode }) 
 export function usePersonView() {
   const view = useContext(PersonView),
     vault = useVault(),
-    others = people(vault.accounts.filter((a) => !a.archived));
+    others = people(
+      vault.accounts.filter((a) => !a.archived),
+      vault.transactions,
+    );
   // A person whose accounts were all removed falls back to everyone.
   const person =
     view.person && !others.some((p) => p.toLowerCase() === view.person!.toLowerCase())
