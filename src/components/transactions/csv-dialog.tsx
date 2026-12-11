@@ -71,6 +71,7 @@ export function CsvDialog({ onClose }: { onClose: () => void }) {
                 .filter((a) => tab === 'export' || !a.archived)
                 .map((a) => (
                   <option key={a.id} value={a.id}>
+                    {a.person ? `${a.person}: ` : ''}
                     {a.name} · {a.currency}
                     {a.archived ? ' (archived)' : ''}
                   </option>

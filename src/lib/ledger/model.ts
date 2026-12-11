@@ -14,6 +14,8 @@ export const isoDate = z
 export const accountSchema = z
   .object({
     name: z.string().trim().min(1).max(100),
+    // Whose money the account holds, e.g. "Sara". Missing or empty means the vault owner.
+    person: z.string().trim().max(60).optional(),
     currency: z.enum(currencies),
     openingBalance: moneyString,
     archived: z.boolean(),

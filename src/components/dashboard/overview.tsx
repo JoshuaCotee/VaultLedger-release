@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowDown, ArrowUp, Check, Landmark, Plus, ReceiptText } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Landmark, Pencil, Plus, ReceiptText } from 'lucide-react';
 import { useVault } from '@/components/vault/context';
 import type { Account, Transaction } from '@/lib/ledger/model';
 import {
@@ -16,10 +16,13 @@ import { entryLabel } from '@/lib/ledger/labels';
 import { monthLabel, today } from '@/lib/utils';
 import { MonthPicker } from '../layout/page';
 import { TopbarActions } from '../layout/topbar-slot';
+import { PersonSwitch, usePersonView } from '../layout/person-view';
+import { belongsTo } from '@/lib/ledger/people';
 import { Button } from '../ui/button';
 import { Empty } from '../ui/controls';
 import { TransactionForm } from '../transactions/transaction-form';
 import { useSettle } from '../transactions/use-settle';
+import { EntryIcon } from '../transactions/entry-icon';
 import { toast } from 'sonner';
 type Draft = { type: 'credit' | 'debit'; pending: boolean };
 type Filter = 'all' | 'credit' | 'debit';
@@ -76,8 +79,14 @@ export function Overview() {
     now = today(),
     [month, setMonth] = useState(now.slice(0, 7)),
     [draft, setDraft] = useState<Draft | null>(null),
-    [filter, setFilter] = useState<Filter>('all');
-  const active = useMemo(() => v.accounts.filter((a) => !a.archived), [v.accounts]);
+    [filter, setFilter] = useState<Filter>('all'),
+    [editing, setEditing] = useState<Transaction>();
+  const { person } = usePersonView(),
+    usable = v.accounts.some((a) => !a.archived);
+  const active = useMemo(
+    () => v.accounts.filter((a) => !a.archived && belongsTo(a, person)),
+    [v.accounts, person],
+  );
   const data = useMemo(() => {
     const ids = new Set(active.map((a) => a.id)),
       entries = v.transactions.filter((t) => ids.has(t.accountId)),
@@ -143,13 +152,11 @@ export function Overview() {
             today · {data.pending.length} still open
           </p>
         </div>
+        <PersonSwitch />
       </header>
       <TopbarActions>
         <MonthPicker value={month} onChange={setMonth} />
-        <Button
-          onClick={() => setDraft({ type: 'credit', pending: false })}
-          disabled={!active.length}
-        >
+        <Button onClick={() => setDraft({ type: 'credit', pending: false })} disabled={!usable}>
           <Plus size={17} /> New entry
         </Button>
       </TopbarActions>
@@ -180,7 +187,13 @@ export function Overview() {
                 <ellipse cx="250" cy="70" rx="20" ry="10" />
               </svg>
               <span id="ov-balance-label" className="ov-balance-label">
-                Balance · {data.others.length ? data.currency : 'all accounts'}
+                Balance ·{' '}
+                {person === null
+                  ? 'all accounts'
+                  : person
+                    ? `${person}'s accounts`
+                    : 'your accounts'}
+                {data.others.length ? ` · ${data.currency}` : ''}
               </span>
               <strong className="ov-balance-value">
                 {splitMoney(data.main, data.currency)[0]}
@@ -331,6 +344,9 @@ export function Overview() {
                         <th scope="col" className="ov-num">
                           Amount
                         </th>
+                        <th scope="col" className="ov-actions-col">
+                          <span className="sr-only">Actions</span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -345,12 +361,7 @@ export function Overview() {
                           <tr key={t.id}>
                             <td>
                               <div className="ov-detail">
-                                <span
-                                  className={`ov-icon ${incoming ? 'in' : 'out'}`}
-                                  aria-hidden="true"
-                                >
-                                  {incoming ? <ArrowDown size={15} /> : <ArrowUp size={15} />}
-                                </span>
+                                <EntryIcon entry={t} />
                                 <span className="ov-what">
                                   <strong>{t.description}</strong>
                                   {detail && <span>{detail}</span>}
@@ -369,6 +380,18 @@ export function Overview() {
                             >
                               {incoming ? '+' : '−'}
                               {a ? displayMoney(amount, a.currency) : ''}
+                            </td>
+                            <td className="ov-actions-col">
+                              <button
+                                type="button"
+                                className="ov-quick"
+                                aria-label={`Edit ${t.description}`}
+                                title="Edit"
+                                disabled={v.working || a?.archived}
+                                onClick={() => setEditing(t)}
+                              >
+                                <Pencil size={14} />
+                              </button>
                             </td>
                           </tr>
                         );
@@ -436,6 +459,16 @@ export function Overview() {
                           {incoming ? '+' : '−'}
                           {a ? displayMoney(t.amount, a.currency) : ''}
                         </strong>
+                        <button
+                          type="button"
+                          className="ov-quick"
+                          aria-label={`Edit ${t.description}`}
+                          title="Edit"
+                          disabled={v.working || a?.archived}
+                          onClick={() => setEditing(t)}
+                        >
+                          <Pencil size={14} />
+                        </button>
                       </li>
                     );
                   })}
@@ -461,6 +494,13 @@ export function Overview() {
         }}
         defaultType={draft?.type}
         defaultPending={draft?.pending}
+      />
+      <TransactionForm
+        open={Boolean(editing)}
+        transaction={editing}
+        onOpenChange={(open) => {
+          if (!open) setEditing(undefined);
+        }}
       />
     </div>
   );

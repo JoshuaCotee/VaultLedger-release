@@ -2,25 +2,30 @@ import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/controls';
 import { monthLabel, previousMonth } from '@/lib/utils';
+import { TopbarActions } from './topbar-slot';
 export function PageHeader({
   eyebrow,
   title,
   description,
   actions,
+  aside,
 }: {
   eyebrow?: string;
   title: string;
   description?: string;
   actions?: React.ReactNode;
+  /** Shown at the right of the title, e.g. the Whose money switch. */
+  aside?: React.ReactNode;
 }) {
   return (
     <header className="page-header">
       <div>
         {eyebrow && <span className="eyebrow">{eyebrow}</span>}
         <h1>{title}</h1>
-        <p className="muted">{description}</p>
+        {description && <p className="muted">{description}</p>}
       </div>
-      {actions && <div className="page-actions">{actions}</div>}
+      {aside}
+      {actions && <TopbarActions>{actions}</TopbarActions>}
     </header>
   );
 }

@@ -28,6 +28,7 @@ import { displayMoney } from '@/lib/ledger/calculate';
 import { dateLabel } from '@/lib/utils';
 import { entryLabel, entryTone } from '@/lib/ledger/labels';
 import { useSettle } from './use-settle';
+import { EntryIcon } from './entry-icon';
 import { Button } from '../ui/button';
 import { Badge, Confirm, Empty, Modal } from '../ui/controls';
 import { TransactionForm } from './transaction-form';
@@ -73,11 +74,16 @@ export function TransactionTable({
         header: 'Description',
         cell: (c) => (
           <div className="transaction-description">
-            <strong>{c.row.original.description}</strong>
+            <EntryIcon entry={c.row.original} />
             <span>
-              {!showBalance
-                ? accounts.find((a) => a.id === c.row.original.accountId)?.name
-                : c.row.original.reference || '—'}
+              <strong>{c.row.original.description}</strong>
+              {(!showBalance || c.row.original.reference) && (
+                <span>
+                  {!showBalance
+                    ? accounts.find((a) => a.id === c.row.original.accountId)?.name
+                    : c.row.original.reference}
+                </span>
+              )}
             </span>
           </div>
         ),

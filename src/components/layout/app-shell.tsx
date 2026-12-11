@@ -24,6 +24,9 @@ import { SupportModal, DeveloperButton } from '../support/support-modal';
 import { balance, displayMoney } from '@/lib/ledger/calculate';
 import { handOffSearch } from '@/lib/search-handoff';
 import { TopbarSlot } from './topbar-slot';
+import { PersonViewProvider } from './person-view';
+import { AccountIcon } from '../accounts/account-card';
+import { belongsTo, people, personOf } from '@/lib/ledger/people';
 const navigation = [
   { href: '/', label: 'Overview', icon: LayoutGrid },
   { href: '/transactions', label: 'All entries', icon: AlignLeft },
@@ -110,33 +113,52 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const accounts = vault.accounts.filter((a) => !a.archived);
   const name = vault.preferences?.name.trim() || '';
   const toggleTheme = () => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
+  const others = people(accounts),
+    groups: [string, string, typeof accounts][] = others.length
+      ? [
+          [
+            '',
+            name ? `${name.split(/\s+/)[0]} (you)` : 'Yours',
+            accounts.filter((a) => !personOf(a)),
+          ],
+          ...others.map((p): [string, string, typeof accounts] => [
+            p,
+            p,
+            accounts.filter((a) => belongsTo(a, p)),
+          ]),
+        ]
+      : [['', 'Accounts', accounts]];
   const accountList = accounts.length ? (
-    <div className="nav-group nav-accounts">
-      <div className="nav-heading">Accounts</div>
-      {accounts.slice(0, 6).map((a) => (
-        <Link
-          key={a.id}
-          href={`/accounts/${a.id}`}
-          onClick={() => setMobile(false)}
-          className={path === `/accounts/${a.id}` ? 'nav-account active' : 'nav-account'}
-        >
-          <span className="nav-account-mark" aria-hidden="true">
-            {initials(a.name)}
-          </span>
-          <span>
-            <strong>{a.name}</strong>
-            <span>
-              {displayMoney(
-                balance(
-                  a,
-                  vault.transactions.filter((t) => t.accountId === a.id),
-                ),
-                a.currency,
-              )}
-            </span>
-          </span>
-        </Link>
-      ))}
+    <div className="nav-accounts">
+      {groups
+        .filter(([, , list]) => list.length)
+        .map(([key, heading, list]) => (
+          <div className="nav-group" key={key || '*'}>
+            <div className="nav-heading">{heading}</div>
+            {list.slice(0, 6).map((a) => (
+              <Link
+                key={a.id}
+                href={`/accounts/${a.id}`}
+                onClick={() => setMobile(false)}
+                className={path === `/accounts/${a.id}` ? 'nav-account active' : 'nav-account'}
+              >
+                <AccountIcon account={a} />
+                <span>
+                  <strong>{a.name}</strong>
+                  <span>
+                    {displayMoney(
+                      balance(
+                        a,
+                        vault.transactions.filter((t) => t.accountId === a.id),
+                      ),
+                      a.currency,
+                    )}
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        ))}
     </div>
   ) : null;
   const nav = (
@@ -176,98 +198,100 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </>
   );
   return (
-    <div className="app-shell">
-      <a className="skip-link" href="#main-content">
-        Skip to content
-      </a>
-      <aside className="sidebar">
-        <Link href="/" className="sidebar-brand">
-          <VaultMark />
-          <span>VaultLedger</span>
-        </Link>
-        <div className="nav-group">
-          <div className="nav-heading">Workspace</div>
-          {nav}
-        </div>
-        {accountList}
-        <div className="sidebar-bottom">
-          <div className="sidebar-support">
-            <Button type="button" variant="ghost" size="small" onClick={openSupport}>
-              <Coffee size={15} />
-              Buy me a coffee
-            </Button>
-            <DeveloperButton className="button-small" />
+    <PersonViewProvider>
+      <div className="app-shell">
+        <a className="skip-link" href="#main-content">
+          Skip to content
+        </a>
+        <aside className="sidebar">
+          <Link href="/" className="sidebar-brand">
+            <VaultMark />
+            <span>VaultLedger</span>
+          </Link>
+          <div className="nav-group">
+            <div className="nav-heading">Workspace</div>
+            {nav}
           </div>
-          <div className="sidebar-identity">
-            <span className="avatar">{name ? initials(name) : 'VL'}</span>
-            <div>
-              <strong>{name || 'Your vault'}</strong>
-              <span>Stored on this PC</span>
-            </div>
-            {lock(
-              <button
-                type="button"
-                className="identity-action"
-                aria-label="Lock vault"
-                title="Lock vault"
-                disabled={vault.working}
-              >
-                <LockKeyhole size={16} />
-              </button>,
-            )}
-          </div>
-        </div>
-      </aside>
-      <div className="app-main">
-        <div className="workspace">
-          <header className="topbar">
-            <Button
-              className="mobile-only"
-              variant="secondary"
-              size="icon"
-              aria-label="Open navigation"
-              onClick={() => setMobile(true)}
-            >
-              <Menu size={20} />
-            </Button>
-            <WorkspaceSearch />
-            <div className="topbar-actions" ref={setSlot} />
-          </header>
-          <TopbarSlot.Provider value={slot}>
-            <main id="main-content" className="page-content">
-              {children}
-            </main>
-          </TopbarSlot.Provider>
-        </div>
-      </div>
-      <Drawer open={mobile} onOpenChange={setMobile} title="VaultLedger">
-        <div className="drawer-body">
-          {nav}
           {accountList}
+          <div className="sidebar-bottom">
+            <div className="sidebar-support">
+              <Button type="button" variant="ghost" size="small" onClick={openSupport}>
+                <Coffee size={15} />
+                Buy me a coffee
+              </Button>
+              <DeveloperButton className="button-small" />
+            </div>
+            <div className="sidebar-identity">
+              <span className="avatar">{name ? initials(name) : 'VL'}</span>
+              <div>
+                <strong>{name || 'Your vault'}</strong>
+                <span>Stored on this PC</span>
+              </div>
+              {lock(
+                <button
+                  type="button"
+                  className="identity-action"
+                  aria-label="Lock vault"
+                  title="Lock vault"
+                  disabled={vault.working}
+                >
+                  <LockKeyhole size={16} />
+                </button>,
+              )}
+            </div>
+          </div>
+        </aside>
+        <div className="app-main">
+          <div className="workspace">
+            <header className="topbar">
+              <Button
+                className="mobile-only"
+                variant="secondary"
+                size="icon"
+                aria-label="Open navigation"
+                onClick={() => setMobile(true)}
+              >
+                <Menu size={20} />
+              </Button>
+              <WorkspaceSearch />
+              <div className="topbar-actions" ref={setSlot} />
+            </header>
+            <TopbarSlot.Provider value={slot}>
+              <main id="main-content" className="page-content">
+                {children}
+              </main>
+            </TopbarSlot.Provider>
+          </div>
         </div>
-        <footer className="drawer-footer">
-          <div className="sidebar-support">
-            <Button type="button" variant="ghost" size="small" onClick={openSupport}>
-              <Coffee size={15} />
-              Buy me a coffee
-            </Button>
-            <DeveloperButton className="button-small" />
+        <Drawer open={mobile} onOpenChange={setMobile} title="VaultLedger">
+          <div className="drawer-body">
+            {nav}
+            {accountList}
           </div>
-          <div className="drawer-actions">
-            <Button variant="secondary" size="small" onClick={toggleTheme}>
-              {themeIcons}
-              <span>Light or dark</span>
-            </Button>
-            {lock(
-              <Button variant="secondary" size="small" disabled={vault.working}>
-                <LockKeyhole size={15} />
-                <span>Lock vault</span>
-              </Button>,
-            )}
-          </div>
-        </footer>
-      </Drawer>
-      <SupportModal open={supportOpen} onOpenChange={setSupportOpen} />
-    </div>
+          <footer className="drawer-footer">
+            <div className="sidebar-support">
+              <Button type="button" variant="ghost" size="small" onClick={openSupport}>
+                <Coffee size={15} />
+                Buy me a coffee
+              </Button>
+              <DeveloperButton className="button-small" />
+            </div>
+            <div className="drawer-actions">
+              <Button variant="secondary" size="small" onClick={toggleTheme}>
+                {themeIcons}
+                <span>Light or dark</span>
+              </Button>
+              {lock(
+                <Button variant="secondary" size="small" disabled={vault.working}>
+                  <LockKeyhole size={15} />
+                  <span>Lock vault</span>
+                </Button>,
+              )}
+            </div>
+          </footer>
+        </Drawer>
+        <SupportModal open={supportOpen} onOpenChange={setSupportOpen} />
+      </div>
+    </PersonViewProvider>
   );
 }

@@ -77,6 +77,7 @@ function BatchFields({ accountId, onDone }: { accountId?: string; onDone: () => 
           <Select value={account} onChange={(e) => setAccount(e.target.value)}>
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
+                {a.person ? `${a.person}: ` : ''}
                 {a.name} · {a.currency}
               </option>
             ))}

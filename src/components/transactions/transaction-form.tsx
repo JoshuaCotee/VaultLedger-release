@@ -137,6 +137,7 @@ function TransactionFields({
                 <Select {...field} disabled={Boolean(transaction)}>
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
+                      {a.person ? `${a.person}: ` : ''}
                       {a.name} · {a.currency}
                     </option>
                   ))}

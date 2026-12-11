@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
+import { EntryIcon } from '../transactions/entry-icon';
 import { ChevronDown, ChevronUp, ReceiptText } from 'lucide-react';
 import { ProviderMark } from './provider-mark';
 import { providerName } from '@/lib/ledger/providers';
@@ -40,6 +41,7 @@ export function AccountCard({
               {account.provider?.type === 'bank' || !account.provider
                 ? account.bank.name || 'Bank'
                 : providerName(account.provider)}
+              {account.person ? ` · ${account.person}'s money` : ''}
             </span>
           </div>
           <Badge>{account.currency}</Badge>
@@ -66,6 +68,7 @@ export function AccountCard({
           {latest.length ? (
             latest.map((t) => (
               <div key={t.id} className="preview-row">
+                <EntryIcon entry={t} size={14} />
                 <div>
                   <strong>{t.description}</strong>
                   <span>

@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { useVault } from '@/components/vault/context';
 import { PageHeader } from '../layout/page';
+import { PersonSwitch, usePersonView } from '../layout/person-view';
+import { belongsTo } from '@/lib/ledger/people';
 import { Button } from '../ui/button';
 import { Field, Input, Select } from '../ui/controls';
 import { PrivateTransactionTable } from './transaction-table';
@@ -21,9 +23,14 @@ export function TransactionsView() {
     [from, setFrom] = useState(''),
     [to, setTo] = useState('');
   useEffect(() => onSearch(setSearch), []);
+  const { person } = usePersonView(),
+    shown = v.accounts.filter((a) => belongsTo(a, person)),
+    shownIds = new Set(shown.map((a) => a.id));
+  const picked = shownIds.has(account) ? account : 'all';
   const rows = v.transactions.filter(
     (t) =>
-      (account === 'all' || t.accountId === account) &&
+      shownIds.has(t.accountId) &&
+      (picked === 'all' || t.accountId === picked) &&
       (type === 'all' ||
         (type === 'pending'
           ? t.status === 'pending'
@@ -39,6 +46,7 @@ export function TransactionsView() {
       <PageHeader
         title="All entries"
         description="Everything you received, paid, or still expect to."
+        aside={<PersonSwitch />}
         actions={
           <>
             <Button variant="secondary" onClick={() => setCsv(true)}>
@@ -70,9 +78,9 @@ export function TransactionsView() {
           </div>
           <div className="filter-grid">
             <Field label="Account">
-              <Select value={account} onChange={(e) => setAccount(e.target.value)}>
+              <Select value={picked} onChange={(e) => setAccount(e.target.value)}>
                 <option value="all">All accounts</option>
-                {v.accounts.map((a) => (
+                {shown.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
                     {a.archived ? ' (archived)' : ''}

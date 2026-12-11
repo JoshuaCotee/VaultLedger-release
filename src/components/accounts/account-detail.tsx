@@ -103,9 +103,10 @@ export function AccountDetail({ id }: { id: string }) {
       <PageHeader
         title={account.name}
         description={
-          account.provider?.type === 'bank' || !account.provider
+          (account.provider?.type === 'bank' || !account.provider
             ? account.bank.name || 'Bank'
-            : providerName(account.provider)
+            : providerName(account.provider)) +
+          (account.person ? ` · ${account.person}'s money` : '')
         }
         actions={
           <>

@@ -6,6 +6,7 @@ import { z } from '@/lib/validation';
 import { toast } from 'sonner';
 import { Save } from 'lucide-react';
 import { accountSchema, emptyBank, type Account } from '@/lib/ledger/model';
+import { people } from '@/lib/ledger/people';
 import { emptyProvider, type ProviderType } from '@/lib/ledger/providers';
 import { ProviderPicker } from './provider-mark';
 import { ProviderControls, WalletDetails } from './provider-fields';
@@ -70,6 +71,7 @@ function AccountFields({
     resolver: zodResolver(schema),
     defaultValues: {
       name: account?.name || '',
+      person: account?.person || '',
       currency: account?.currency || vault.preferences?.currency || 'USD',
       opening: account ? decimalMoney(account.openingBalance, account.currency) : '0',
       color: account?.color || 'slate',
@@ -82,10 +84,11 @@ function AccountFields({
   async function submit(values: Values) {
     setBusy(true);
     try {
-      const { opening, ...data } = values;
+      const { opening, person, ...data } = values;
       await vault.saveAccount(
         {
           ...data,
+          ...(person?.trim() ? { person: person.trim() } : {}),
           provider,
           openingBalance: parseMoney(opening, currency, true),
           archived: account?.archived || false,
@@ -137,6 +140,23 @@ function AccountFields({
         <div className="form-grid" hidden={tab !== 'profile'}>
           <Field label="Account name" error={form.formState.errors.name?.message}>
             <Input {...form.register('name')} placeholder="e.g. Everyday savings" maxLength={100} />
+          </Field>
+          <Field
+            label="Whose money is this?"
+            hint="Leave blank if it's yours. Add a name to keep someone else's money apart."
+          >
+            <Input
+              {...form.register('person')}
+              placeholder={vault.preferences?.name.trim() || 'Me'}
+              maxLength={60}
+              list="vault-people"
+              autoComplete="off"
+            />
+            <datalist id="vault-people">
+              {people(vault.accounts).map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
           </Field>
           <Field label="Currency">
             <Controller
