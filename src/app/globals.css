@@ -6062,3 +6062,27 @@ td .badge {
 .people-add > :first-child {
   grid-column: 1 / -1;
 }
+
+.date-input {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.date-input > .input {
+  width: 100%;
+}
+.date-input.is-empty::after {
+  content: attr(data-placeholder);
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.date-input.is-empty:focus-within::after {
+  content: none;
+}
+.date-input.is-empty > .input:not(:focus)::-webkit-datetime-edit {
+  color: transparent;
+}

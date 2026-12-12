@@ -9,6 +9,7 @@
 [![Latest release](https://img.shields.io/github/v/release/JoshuaCotee/VaultLedger-release?label=latest&color=d4f75b&labelColor=1a1a1a)](https://github.com/JoshuaCotee/VaultLedger-release/releases/latest)
 ![Windows 10/11, 64-bit](https://img.shields.io/badge/Windows-10%20%7C%2011%20·%2064--bit-1a1a1a)
 ![Post-quantum encrypted](https://img.shields.io/badge/encryption-post--quantum-1a1a1a)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-1a1a1a)](LICENSE)
 
 ### [⬇ Download for Windows](https://github.com/JoshuaCotee/VaultLedger-release/releases/latest/download/VaultLedger-Windows-x64-Setup.exe)
 
@@ -74,6 +75,10 @@ npm run desktop:build   # build the installer into artifacts/
 ```
 
 See [build documentation](docs/DEVELOPMENT.md) for checks and project layout.
+
+## License
+
+GPL-3.0. You can use, change and share it; changed versions must stay open under the same license. Copyright © 2026 Joshua Cote. See [LICENSE](LICENSE).
 
 ## Support
 

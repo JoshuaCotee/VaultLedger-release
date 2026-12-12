@@ -6,6 +6,16 @@ import { X, LoaderCircle } from 'lucide-react';
 import { Button } from './button';
 import { cn } from '@/lib/utils';
 export function Input(props: React.ComponentPropsWithRef<'input'>) {
+  if (props.type === 'date') {
+    // An empty date shows a plain placeholder instead of the browser's dd-mm-yyyy mask.
+    const { placeholder = 'Any date', ...rest } = props;
+    const empty = !props.value && !props.defaultValue;
+    return (
+      <span className={cn('date-input', empty && 'is-empty')} data-placeholder={placeholder}>
+        <input {...rest} className={cn('input', props.className)} />
+      </span>
+    );
+  }
   return <input {...props} className={cn('input', props.className)} />;
 }
 export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
