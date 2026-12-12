@@ -1,71 +1,87 @@
 <div align="center">
 
+<img src="desktop/src-tauri/icons/128x128@2x.png" width="96" alt="VaultLedger icon">
+
 # VaultLedger
 
-### Your money. Your records. Your control.
+**A calm, private money ledger for Windows. Your records stay on your PC.**
 
-An offline Windows ledger that keeps your records on your PC and protects them with post-quantum cryptography.
+[![Latest release](https://img.shields.io/github/v/release/JoshuaCotee/VaultLedger-release?label=latest&color=d4f75b&labelColor=1a1a1a)](https://github.com/JoshuaCotee/VaultLedger-release/releases/latest)
+![Windows 10/11, 64-bit](https://img.shields.io/badge/Windows-10%20%7C%2011%20·%2064--bit-1a1a1a)
+![Post-quantum encrypted](https://img.shields.io/badge/encryption-post--quantum-1a1a1a)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-1a1a1a)](LICENSE)
 
-**[Download for Windows](https://github.com/JoshuaCotee/VaultLedger-release/releases/latest/download/VaultLedger-Windows-x64-Setup.exe)** · **[Buy me a coffee](#support-vaultledger)** · **[Developer](https://joshuacote.net)**
-
-Windows 10/11 · 64-bit · US English / USD defaults
+### [⬇ Download for Windows](https://github.com/JoshuaCotee/VaultLedger-release/releases/latest/download/VaultLedger-Windows-x64-Setup.exe)
 
 </div>
 
-![VaultLedger on Windows](docs/images/windows-ledger.png)
+![VaultLedger overview](docs/screenshots/overview.webp)
 
-## A little more control over your money
+## Why VaultLedger
 
-- **Everything stays local.** No account registration, cloud database or subscription. Your records work offline.
-- **Post-quantum protection.** ML-KEM-1024 and AES-256-GCM protect saved vaults, backups and statement files.
-- **Your kind of account.** Banks, cash, Cash App, PayPal, Stripe, Venmo, Wise, mobile wallets, crypto wallets and custom types. Upload your own logos.
-- **Faster entry.** Built-in amount calculator, save-and-add-another, multiple dates and bulk spreadsheet paste.
-- **Bring your records.** CSV import with a preview, exact-match checks and a downloadable template. Export transactions anytime. [CSV guide](docs/CSV.md).
-- **Clear reports.** Searchable transactions, monthly statements and reconciliation, with exact currency arithmetic.
-- **Make it yours.** Name, theme and 165 ISO currencies and fund units, with their symbols and decimal precision.
-- **A private workspace.** PIN or Windows Hello, automatic locking, a five-minute grace period when switching away, and an optional warning sound.
+- **Safe even from future quantum computers.** Everything you save is locked with post-quantum encryption.
+- **Stays on your PC.** No sign-up, no cloud, no subscription. It works fully offline.
+- **Keep track of other people's money.** Mark accounts and entries as yours, a sister's or a friend's, give each person a colour, and see who owes whom.
+- **Quick, spreadsheet-style entries.** Add many entries at once, or paste rows straight from a spreadsheet. CSV import and export are included.
+- **Clear words.** Credit and Debit, plus To be received and To be paid for money that hasn't moved yet.
+- **Unlock with a PIN or Windows Hello.** It locks itself when you step away.
 
-New installations contain no accounts, transactions or personal details. Only support/donation links are preconfigured.
+## Screenshots
 
-## Start in a few minutes
+<table>
+  <tr>
+    <td><img src="docs/screenshots/new-entries.webp" alt="Adding several entries at once"><br><sub>Add several entries at once</sub></td>
+    <td><img src="docs/screenshots/all-entries.webp" alt="All entries, coloured by person"><br><sub>All entries, coloured by person</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/person-view.webp" alt="One person's money"><br><sub>See one person's money on its own</sub></td>
+    <td><img src="docs/screenshots/setup-people.webp" alt="Setup: people and colours"><br><sub>Short setup with people and colours</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/unlock.webp" alt="Lock screen"><br><sub>PIN or Windows Hello</sub></td>
+    <td><img src="docs/screenshots/settings.webp" alt="Settings with people and colours"><br><sub>Recolour people any time in Settings</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/overview-light.webp" alt="Light theme"><br><sub>Light theme</sub></td>
+  </tr>
+</table>
 
-1. Download and run the installer. Choose where to install it.
-2. Choose a drive or folder for your encrypted data.
-3. Set a vault PIN or enable Windows Hello. Save the generated recovery key somewhere safe.
-4. Enter your name, confirm USD or choose another currency, and pick a theme. Add your first account.
+## Install
 
-The app and fonts are bundled locally. WebView2 may need an initial download if Windows does not already have it. The installer is currently unsigned; checksums are available on the [release page](https://github.com/JoshuaCotee/VaultLedger-release/releases/latest).
+1. [Download the installer](https://github.com/JoshuaCotee/VaultLedger-release/releases/latest/download/VaultLedger-Windows-x64-Setup.exe) and run it.
+2. Choose a folder or drive for your data, then set a PIN and save your recovery key somewhere safe.
+3. Add yourself, the people whose money you keep, and your accounts. Then you're done.
 
-## Post-quantum, in plain language
+The installer isn't signed yet, so Windows may ask you to confirm. A checksum is on the [release page](https://github.com/JoshuaCotee/VaultLedger-release/releases/latest).
 
-VaultLedger uses **ML-KEM-1024**, standardized in [NIST FIPS 203](https://csrc.nist.gov/pubs/fips/203/final), to establish an encryption key for each saved vault snapshot. **AES-256-GCM** encrypts and authenticates the snapshot. Fresh random vault keys come from the operating system; there is no shared key hidden in the source code.
+## Backups and sharing
 
-Reading the code does not reveal your key. A new vault receives independent keys. Updating or reinstalling over an existing vault preserves its keys and records.
+- **Backups:** Settings → Save backup. Keep the backup and your recovery key in different places. Together they restore your records on any Windows PC.
+- **Share a statement:** Share files saves an encrypted statement for one account and date range, plus a separate key to send another way.
+- More in the [Windows and recovery guide](docs/windows.md) and the [CSV guide](docs/CSV.md).
 
-Post-quantum cryptography is designed to resist known attacks using future quantum computers. It does not require a quantum computer. VaultLedger has not undergone an independent security audit or FIPS validation, and cannot protect an unlocked PC from malware. Read the [security details](docs/security.md).
+## Security
 
-## Back up your vault
+Each saved vault, backup and shared file is encrypted with **ML-KEM-1024** (NIST FIPS 203) together with **AES-256-GCM**. Keys are created fresh on your PC; there is no shared key in the code. VaultLedger hasn't had an independent audit, and it can't protect a PC that is already unlocked and running malware. See [security details](docs/security.md).
 
-Use **Settings → Save backup** regularly. Keep the `.vlvault` backup and your `.key` recovery file in separate protected locations. Together they can restore your records on another Windows PC; anyone holding both can read them. Losing both device access and your recovery key means losing access to your vault.
+## Build from source
 
-On a fresh installation, choose **Restore a backup**. If a chosen drive is disconnected, reconnect it to reopen the existing vault.
+Needs Windows 10/11 x64, Node.js 22, Rust (MSVC) with the Visual Studio C++ build tools, and WebView2.
 
-Updates preserve your records, device unlock and recovery key.
+```powershell
+npm ci
+npm run desktop:dev     # run the app
+npm run desktop:build   # build the installer into artifacts/
+```
 
-## Share only what you choose
+See [build documentation](docs/DEVELOPMENT.md) for checks and project layout.
 
-Choose an account and date range under **Share files**. VaultLedger saves an encrypted `.vlshare` statement and a separate `.vlkey`. Send the key through a separate channel. The recipient can open both in VaultLedger. Bank details are excluded. Files do not update automatically and cannot be revoked after delivery.
+## License
 
-## Support VaultLedger
+GPL-3.0. You can use, change and share it; changed versions must stay open under the same license. Copyright © 2026 Joshua Cote. See [LICENSE](LICENSE).
 
-If VaultLedger helps you, buy me a coffee. In the app, **Buy me a coffee** opens the support options.
+## Support
 
-| Method         | Address or link                             |
-| -------------- | ------------------------------------------- |
-| Cash App       | [$payJoshuaC](https://cash.app/$payJoshuaC) |
-| Litecoin (LTC) | `Lc8tHBWm9iTCLBECWnKKsEDzZv4TwQ5F2x`        |
-| Bitcoin (BTC)  | `1jAQNepKYCXLbG8j9QRutMvbSpvwJiH2K`         |
+If VaultLedger helps you, you can [buy me a coffee](https://cash.app/$payJoshuaC) (Cash App), or send LTC `Lc8tHBWm9iTCLBECWnKKsEDzZv4TwQ5F2x` or BTC `1jAQNepKYCXLbG8j9QRutMvbSpvwJiH2K`.
 
-[Developer — Joshua Cote](https://joshuacote.net)
-
-[Windows and recovery guide](docs/windows.md) · [Security](docs/security.md) · [Build documentation](docs/DEVELOPMENT.md)
+Made by [Joshua Cote](https://joshuacote.net).
