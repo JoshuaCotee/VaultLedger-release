@@ -140,7 +140,7 @@ export function LocalSettings() {
           <div className="management-row">
             <div>
               <strong>Post-quantum protection</strong>
-              <p className="muted">Vault keys use ML-KEM-1024 with AES-256-GCM.</p>
+              <p className="muted">Built to stay safe even from future quantum computers.</p>
             </div>
             <span className="pq-badge">
               <ShieldCheck size={15} /> Protected

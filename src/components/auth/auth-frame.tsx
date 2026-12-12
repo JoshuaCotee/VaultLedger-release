@@ -57,7 +57,7 @@ export function AuthFrame({
             <br />
             <span>one calm view.</span>
           </h1>
-          <p className="auth-pq">ML-KEM-1024 and AES-256, only on this PC.</p>
+          <p className="auth-pq">Safe even from future quantum computers.</p>
           <div className="auth-features">
             <span>
               <ShieldCheck size={16} /> Post-quantum encrypted
