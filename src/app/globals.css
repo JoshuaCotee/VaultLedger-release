@@ -5039,3 +5039,105 @@ tr:hover .ov-quick,
 :root:not(.dark) .entry-type button.on.credit {
   color: #fff;
 }
+.entry-extra {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 8px;
+}
+.entry-extra .textarea {
+  min-height: 43px;
+  height: 43px;
+  resize: vertical;
+}
+.entry-more-toggle {
+  position: relative;
+}
+.entry-more-toggle.has-notes::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--received);
+}
+@media (max-width: 760px) {
+  .entry-extra {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Small panels never scroll sideways: columns drop out as the panel narrows,
+   descriptions shorten with an ellipsis, and the amount always stays. */
+.ov-panel {
+  container-type: inline-size;
+  min-width: 0;
+}
+.ov-table-scroll {
+  overflow: visible;
+}
+.ov-table,
+.ov-table-scroll .ov-table {
+  min-width: 0;
+  table-layout: auto;
+}
+.ov-table td:first-child {
+  width: 100%;
+  max-width: 0;
+}
+.ov-table .ov-what {
+  min-width: 0;
+}
+.ov-table .ov-what strong {
+  display: block;
+}
+@container (max-width: 640px) {
+  .ov-table th:nth-child(2),
+  .ov-table td:nth-child(2) {
+    display: none;
+  }
+}
+@container (max-width: 520px) {
+  .ov-table th:nth-child(3),
+  .ov-table td:nth-child(3) {
+    display: none;
+  }
+}
+@container (max-width: 420px) {
+  .ov-table th:nth-child(4),
+  .ov-table td:nth-child(4) {
+    display: none;
+  }
+  .ov-upcoming .ov-date {
+    display: none;
+  }
+}
+.ov-upcoming li > .ov-what {
+  min-width: 0;
+}
+
+.ov-stack.ov-owed > div {
+  margin-left: 0;
+  margin-right: 0;
+}
+.ov-owed > div > :not(.ov-rule) {
+  margin-left: 20px;
+  margin-right: 20px;
+}
+.ov-owed .ov-settle {
+  margin-left: 20px;
+}
+.ov-bottom > .ov-panel:last-child {
+  max-width: none;
+}
+.entry-more {
+  gap: 8px 10px;
+}
+.entry-field .custom-select-trigger {
+  min-width: 128px;
+}
+.person-chip {
+  vertical-align: middle;
+}

@@ -32,6 +32,10 @@ test('batch import validates every row before returning a saveable batch', () =>
   const [mine, hers] = pasteRows('2026-12-01\tpaid\t5\tLunch\n2026-12-01\tpaid\t7\tBus\tSara');
   assert.equal(mine.person, undefined);
   assert.equal(hers.person, 'Sara');
+  const [noted] = pasteRows('2026-12-01\tdebit\t9\tFuel\t\tINV-7\tTrip to Ali');
+  assert.equal(noted.person, undefined);
+  assert.equal(noted.reference, 'INV-7');
+  assert.equal(batchEntries([noted], 'USD')[0].notes, 'Trip to Ali');
   assert.deepEqual(
     batchEntries([mine, hers], 'USD').map((t) => t.person),
     [undefined, 'Sara'],

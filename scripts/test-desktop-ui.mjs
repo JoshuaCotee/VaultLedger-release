@@ -400,11 +400,33 @@ try {
   assert.match(await page.locator('.ov-balance-value').textContent(), /27\.000/);
   for (const viewport of [
     { width: 1600, height: 1000 },
+    { width: 1440, height: 900 },
     { width: 1280, height: 900 },
+    { width: 1100, height: 900 },
+    { width: 900, height: 900 },
     { width: 430, height: 860 },
     { width: 400, height: 600 },
   ]) {
     await page.setViewportSize(viewport);
+    for (const panel of ['#ov-recent', '#ov-upcoming']) {
+      const sizes = await page
+        .locator(`section[aria-labelledby="${panel.slice(1)}"]`)
+        .evaluate((section) =>
+          [section, ...section.querySelectorAll('*')].map((el) => [
+            el.scrollWidth,
+            el.clientWidth,
+            getComputedStyle(el).overflowX,
+          ]),
+        );
+      assert.ok(
+        sizes.every(
+          ([scroll, client, overflow]) =>
+            !['auto', 'scroll'].includes(overflow) || scroll <= client + 1,
+        ),
+        `${panel} does not scroll sideways at ${viewport.width}px`,
+      );
+      assert.ok(sizes[0][0] <= sizes[0][1] + 1, `${panel} fits its card at ${viewport.width}px`);
+    }
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1),
       false,

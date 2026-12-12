@@ -8,6 +8,8 @@ export type BatchRow = {
   description: string;
   /** Whose money; undefined uses the account's person, '' is the vault owner. */
   person?: string;
+  reference?: string;
+  notes?: string;
 };
 export function batchEntries(rows: BatchRow[], currency: string): TransactionData[] {
   if (!rows.length || rows.length > 250) throw new Error('Add 1–250 entries.');
@@ -20,8 +22,8 @@ export function batchEntries(rows: BatchRow[], currency: string): TransactionDat
         amount: parseMoney(row.amount, currency),
         date: isoDate.parse(row.date),
         description: row.description,
-        reference: '',
-        notes: '',
+        reference: row.reference || '',
+        notes: row.notes || '',
         createdAt: now,
         updatedAt: now,
       });
@@ -32,17 +34,21 @@ export function batchEntries(rows: BatchRow[], currency: string): TransactionDat
     }
   });
 }
+/**
+ * Rows pasted from a spreadsheet, tab separated: date, type, amount,
+ * description, then optionally person, reference and notes.
+ */
 export function pasteRows(text: string): BatchRow[] {
   const lines = text.trim().split(/\r?\n/);
   if (lines.length > 250 || text.length > 100000) throw new Error('Paste up to 250 rows.');
   return lines.map((line, index) => {
-    const [date, kind, amount, description, person] = line.split('\t');
+    const [date, kind, amount, description, person, reference, notes] = line.split('\t');
     const type = ({ credit: 'credit', received: 'credit', debit: 'debit', paid: 'debit' } as const)[
       kind?.trim().toLowerCase() as 'credit'
     ];
     if (!date || !type || !amount || !description?.trim())
       throw new Error(
-        `Row ${index + 1}: use Date, Type, Amount, Description (and optionally Person) separated by tabs.`,
+        `Row ${index + 1}: use Date, Type, Amount, Description (and optionally Person, Reference, Notes) separated by tabs.`,
       );
     return {
       id: crypto.randomUUID(),
@@ -51,6 +57,8 @@ export function pasteRows(text: string): BatchRow[] {
       amount,
       description: description.trim(),
       ...(person?.trim() ? { person: person.trim() } : {}),
+      ...(reference?.trim() ? { reference: reference.trim().slice(0, 120) } : {}),
+      ...(notes?.trim() ? { notes: notes.trim().slice(0, 3000) } : {}),
     };
   });
 }

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ClipboardPaste, Copy, Plus, Save, Trash2 } from 'lucide-react';
+import { ClipboardPaste, Copy, NotebookPen, Plus, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useVault } from '@/components/vault/context';
 import type { Account, Transaction, TransactionData } from '@/lib/ledger/model';
@@ -25,12 +25,21 @@ type Row = {
   description: string;
   pending: boolean;
   paidFor: string;
+  reference: string;
+  notes: string;
+  /** Whether the Reference and Notes fields are open under the row. */
+  more: boolean;
 };
 export type EntriesStart =
   | { mode: 'new'; type?: 'credit' | 'debit'; pending?: boolean; accountId?: string }
   | { mode: 'edit'; entries: Transaction[] };
 const MAX_ROWS = 250;
-const isBlank = (r: Row) => !r.original && !r.amount.trim() && !r.description.trim();
+const isBlank = (r: Row) =>
+  !r.original &&
+  !r.amount.trim() &&
+  !r.description.trim() &&
+  !r.reference.trim() &&
+  !r.notes.trim();
 /**
  * The one place to add and edit entries. It works like a small spreadsheet:
  * a row per entry, Enter moves to the next row (adding one at the end), and
@@ -72,6 +81,9 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
       description: '',
       pending: from?.pending ?? (start.mode === 'new' ? !!start.pending : false),
       paidFor: person,
+      reference: '',
+      notes: '',
+      more: false,
     };
   };
   const [rows, setRows] = useState<Row[]>(() =>
@@ -92,6 +104,9 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
               description: t.description,
               pending: t.status === 'pending',
               paidFor: t.paidFor ?? person,
+              reference: t.reference,
+              notes: t.notes,
+              more: Boolean(start.entries.length === 1 && (t.reference || t.notes)),
             };
           })
       : [blank()],
@@ -189,8 +204,8 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
       amount: parseMoney(row.amount, account.currency),
       date: row.date,
       description: row.description,
-      reference: o?.reference || '',
-      notes: o?.notes || '',
+      reference: row.reference.trim(),
+      notes: row.notes,
       createdAt: o?.createdAt || now,
       updatedAt: now,
     });
@@ -413,6 +428,16 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
                     <span>Still to come</span>
                   </label>
                   <div className="entry-actions">
+                    <button
+                      type="button"
+                      className={`ov-quick visible entry-more-toggle${row.reference || row.notes ? ' has-notes' : ''}`}
+                      aria-label={`${row.more ? 'Hide' : 'Add'} reference and notes for entry ${n}`}
+                      aria-expanded={row.more}
+                      title="Reference and notes"
+                      onClick={() => update(row.key, { more: !row.more })}
+                    >
+                      <NotebookPen size={14} />
+                    </button>
                     {!editing && (
                       <button
                         type="button"
@@ -447,6 +472,28 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
                     </button>
                   </div>
                 </div>
+                {row.more && (
+                  <div className="entry-extra">
+                    <input
+                      className="input"
+                      aria-label={`Reference for entry ${n}`}
+                      placeholder="Reference (optional), e.g. invoice number"
+                      maxLength={120}
+                      value={row.reference}
+                      onChange={(e) => update(row.key, { reference: e.target.value })}
+                      onKeyDown={(e) => onEnter(e, index)}
+                    />
+                    <textarea
+                      className="input textarea"
+                      aria-label={`Notes for entry ${n}`}
+                      placeholder="Notes (optional)"
+                      maxLength={3000}
+                      rows={2}
+                      value={row.notes}
+                      onChange={(e) => update(row.key, { notes: e.target.value })}
+                    />
+                  </div>
+                )}
                 {forOther && !row.original && (
                   <p className="entry-note">
                     {label(row.paidFor)} will owe {row.person ? row.person : 'you'} this. It goes to
@@ -492,7 +539,7 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
               />
               <span className="hint">
                 Columns: date, credit or debit (received/paid work too), amount, description, and
-                optionally whose money it is. No header row.
+                optionally whose money it is, a reference and notes. No header row.
               </span>
             </label>
             <Button
@@ -510,6 +557,9 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
                       date: p.date,
                       description: p.description,
                       ...(p.person !== undefined ? { person: p.person, paidFor: p.person } : {}),
+                      reference: p.reference || '',
+                      notes: p.notes || '',
+                      more: Boolean(p.reference || p.notes),
                     })),
                     kept = rows.filter((r) => !isBlank(r));
                   if (kept.length + added.length > MAX_ROWS)
