@@ -14,6 +14,7 @@ export function AmountInput({
   name,
   onBlur,
   ref,
+  'aria-label': label,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -23,6 +24,7 @@ export function AmountInput({
   name?: string;
   onBlur?: () => void;
   ref?: Ref<HTMLInputElement>;
+  'aria-label'?: string;
 }) {
   const [open, setOpen] = useState(false),
     [expression, setExpression] = useState('');
@@ -48,6 +50,7 @@ export function AmountInput({
       <Input
         ref={ref}
         name={name}
+        aria-label={label}
         inputMode="decimal"
         value={value}
         disabled={disabled}

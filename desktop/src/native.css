@@ -86,7 +86,7 @@ body {
   height: 40px;
   display: flex;
   align-items: stretch;
-  background: var(--surface);
+  background: var(--bg);
   color: var(--muted);
   z-index: 1000;
   user-select: none;
@@ -141,7 +141,15 @@ body {
   min-height: calc(100svh - 40px);
 }
 .sidebar {
-  top: 40px;
+  top: calc(40px + var(--gutter));
+}
+.app-main {
+  min-height: calc(100svh - 40px - 2 * var(--gutter));
+}
+@media (max-width: 1023px) {
+  .app-main {
+    min-height: calc(100svh - 60px);
+  }
 }
 .auth-layout {
   min-height: calc(100svh - 40px);

@@ -1,6 +1,6 @@
 # Import and export CSV
 
-Open **Transactions → CSV import / export**. Choose an account. CSV files stay on your device.
+Open **All entries → CSV import / export**. Choose an account. CSV files stay on your device.
 
 ## Import
 
@@ -10,17 +10,19 @@ Open **Transactions → CSV import / export**. Choose an account. CSV files stay
 
 The first row contains column names. Order does not matter. Use a comma between columns. Quote values containing commas or line breaks; double any quotes inside quoted text. Download a ready-made example from the **Guide** tab.
 
-| Column             | Required         | Value                                                                                                               |
-| ------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `date`             | Yes              | `YYYY-MM-DD` or US `MM/DD/YYYY`, for example `2026-01-15`                                                           |
-| `type`             | Yes              | `credit`, `debit` or `adjustment`                                                                                   |
-| `amount`           | Yes              | Decimal currency units, e.g. `12.50`. No currency symbols or thousands separators. Credits/debits must be positive. |
-| `description`      | Yes              | Up to 240 characters                                                                                                |
-| `reference`        | No               | Up to 120 characters                                                                                                |
-| `notes`            | No               | Up to 3,000 characters; quoted multiline text is supported                                                          |
-| `currency`         | No               | Must match the selected account, e.g. `USD`                                                                         |
-| `previous_balance` | Adjustments only | Signed decimal balance before the correction                                                                        |
-| `new_balance`      | Adjustments only | Signed decimal balance after the correction                                                                         |
+| Column             | Required         | Value                                                                                                                        |
+| ------------------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `date`             | Yes              | `YYYY-MM-DD` or US `MM/DD/YYYY`, for example `2026-01-15`                                                                    |
+| `type`             | Yes              | `credit`, `debit` or `adjustment`                                                                                            |
+| `amount`           | Yes              | Decimal currency units, e.g. `12.50`. No currency symbols or thousands separators. Credits/debits must be positive.          |
+| `description`      | Yes              | Up to 240 characters                                                                                                         |
+| `reference`        | No               | Up to 120 characters                                                                                                         |
+| `notes`            | No               | Up to 3,000 characters; quoted multiline text is supported                                                                   |
+| `currency`         | No               | Must match the selected account, e.g. `USD`                                                                                  |
+| `previous_balance` | Adjustments only | Signed decimal balance before the correction                                                                                 |
+| `new_balance`      | Adjustments only | Signed decimal balance after the correction                                                                                  |
+| `status`           | No               | `pending` for money still to receive or pay; leave blank for completed entries. For pending entries, `date` is the due date. |
+| `person`           | No               | Whose money it is, e.g. `Sara`. Leave blank to use the account's person (you, unless the account says otherwise).            |
 
 An adjustment amount must equal `new_balance - previous_balance`. Ordinary credits and debits leave both balance columns blank. Amounts must match the currency's decimal precision: USD has two places, JPY has zero, KWD has three. Dates must be real calendar dates.
 
@@ -32,7 +34,7 @@ date,type,amount,description,reference,notes,currency
 
 Each import supports **1–1,000 transactions** and a maximum **5 MB** file. Extra or duplicate columns are rejected. Imports create new transactions; they do not update existing entries, accounts or opening balances.
 
-**Skip exact matches** is enabled by default. It compares date, type, amount, description, reference, notes and adjustment balances against the selected account and earlier rows in the same file. Turn it off to retain legitimate identical payments. Importing the same file with it off creates duplicates.
+**Skip exact matches** is enabled by default. It compares date, type, status, amount, description, reference, notes and adjustment balances against the selected account and earlier rows in the same file. Turn it off to retain legitimate identical payments. Importing the same file with it off creates duplicates.
 
 ## Export
 

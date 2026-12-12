@@ -14,6 +14,13 @@ export const isoDate = z
 export const accountSchema = z
   .object({
     name: z.string().trim().min(1).max(100),
+    // Whose money the account holds, e.g. "Sara". Missing or empty means the vault owner.
+    person: z.string().trim().max(60).optional(),
+    // Parts of the opening balance that belong to other people; the rest is the account person's.
+    openingSplit: z
+      .array(z.object({ person: z.string().trim().max(60), amount: moneyString }).strict())
+      .max(20)
+      .optional(),
     currency: z.enum(currencies),
     openingBalance: moneyString,
     archived: z.boolean(),
@@ -40,6 +47,16 @@ export type Account = AccountData & { id: string; revision: number; createdAt: s
 export const transactionSchema = z
   .object({
     type: z.enum(['credit', 'debit', 'adjustment']),
+    // 'pending' marks money still to be received or paid; `date` is then the due date.
+    status: z.enum(['pending']).optional(),
+    // Whose money this entry is. Missing means the account's person; '' means the vault owner.
+    person: z.string().trim().max(60).optional(),
+    // One half of moving money between people inside the same account.
+    move: z.literal(true).optional(),
+    // On a payment: the person it was for, when that is not whose money paid it.
+    paidFor: z.string().trim().max(60).optional(),
+    // On a pending entry: the person who owes it back (an IOU).
+    owedBy: z.string().trim().max(60).optional(),
     amount: moneyString,
     date: isoDate,
     description: z.string().trim().min(1).max(240),
@@ -54,6 +71,8 @@ export const transactionSchema = z
   })
   .strict()
   .superRefine((t, c) => {
+    if (t.status === 'pending' && t.type === 'adjustment')
+      c.addIssue({ code: 'custom', message: 'Adjustments cannot be pending.', path: ['status'] });
     if (t.type !== 'adjustment' && BigInt(t.amount) <= 0n)
       c.addIssue({
         code: 'custom',

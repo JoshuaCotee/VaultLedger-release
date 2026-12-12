@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { ThemeProvider } from '@/components/theme-provider';
 import { headers } from 'next/headers';
-import '@fontsource-variable/inter';
+import '@fontsource-variable/geist';
+import '@fontsource/instrument-serif/latin-400.css';
 import './globals.css';
 export const metadata: Metadata = {
   title: { default: 'VaultLedger', template: '%s · VaultLedger' },
