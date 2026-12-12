@@ -5895,3 +5895,102 @@ svg {
   width: 48px;
   height: 48px;
 }
+/* Whose money: each other person's rows carry their colour. */
+tr.has-person > td:first-child {
+  box-shadow: inset 3px 0 0 var(--person);
+}
+tr.has-person > td,
+li.has-person,
+.entry-row.has-person {
+  background: color-mix(in srgb, var(--person) 7%, transparent);
+}
+li.has-person {
+  box-shadow: inset 3px 0 0 var(--person);
+}
+.entry-row.has-person {
+  box-shadow: inset 3px 0 0 var(--person);
+}
+.person-chip.has-person {
+  background: color-mix(in srgb, var(--person) 16%, transparent);
+  border-color: color-mix(in srgb, var(--person) 45%, transparent);
+  color: var(--text);
+}
+.person-chip.has-person::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--person);
+  vertical-align: 1px;
+}
+:root:not(.dark) tr.has-person > td,
+:root:not(.dark) li.has-person,
+:root:not(.dark) .entry-row.has-person {
+  background: color-mix(in srgb, var(--person) 10%, transparent);
+}
+/* Numbers stay selectable and copyable. */
+.ov-balance-value,
+.ov-figure > strong,
+.ov-kept strong,
+.ov-after strong,
+.ov-due,
+.shares-list .money,
+.account-balance,
+.account-hero-identity strong,
+.metric > strong,
+.nav-account > span > span,
+.preview-row .money,
+.detail-row strong,
+.onboarding-accounts .money,
+td {
+  -webkit-user-select: text;
+  user-select: text;
+}
+td button,
+td .badge {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.copy-number {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 6px;
+  vertical-align: middle;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  opacity: 0;
+  transition:
+    opacity 0.15s ease,
+    background-color 0.15s ease;
+  font-size: 0;
+}
+.ov-balance-value .copy-number {
+  color: var(--lime-ink);
+}
+:hover > .copy-number,
+.copy-number:focus-visible {
+  opacity: 0.6;
+}
+.copy-number:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+@media (hover: none) {
+  .copy-number {
+    opacity: 0.5;
+  }
+}
+.person-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+}

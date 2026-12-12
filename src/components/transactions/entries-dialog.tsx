@@ -8,7 +8,15 @@ import { transactionSchema } from '@/lib/ledger/model';
 import { decimalMoney, parseMoney } from '@/lib/ledger/calculate';
 import { pasteRows } from '@/lib/ledger/batch';
 import { iouFor } from '@/lib/ledger/iou';
-import { entryPerson, fromOption, ME, people, personOf, toOption } from '@/lib/ledger/people';
+import {
+  entryPerson,
+  fromOption,
+  ME,
+  people,
+  personOf,
+  personRow,
+  toOption,
+} from '@/lib/ledger/people';
 import { addDays, today } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { Checkbox, DiscardButton, Modal, Select, Spinner, Textarea } from '../ui/controls';
@@ -329,7 +337,8 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
             return (
               <div
                 key={row.key}
-                className={`entry-row ${row.type === 'credit' ? 'is-credit' : 'is-debit'}`}
+                className={`entry-row ${row.type === 'credit' ? 'is-credit' : 'is-debit'} ${personRow(row.person).className || ''}`}
+                style={personRow(row.person).style}
                 role="group"
                 aria-label={`Entry ${n}`}
               >

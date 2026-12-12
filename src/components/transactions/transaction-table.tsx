@@ -29,6 +29,7 @@ import { dateLabel } from '@/lib/utils';
 import { entryLabel, entryTone } from '@/lib/ledger/labels';
 import { useSettle } from './use-settle';
 import { EntryIcon } from './entry-icon';
+import { entryPerson, personRow } from '@/lib/ledger/people';
 import { Button } from '../ui/button';
 import { Badge, Checkbox, Confirm, Empty, Modal } from '../ui/controls';
 import { EntriesDialog } from './entries-dialog';
@@ -251,6 +252,13 @@ export function TransactionTable({
       <Empty icon={ReceiptText} title="No transactions to show" description="Try other filters." />
     );
   const picked = rows.filter((r) => selected.has(r.id));
+  const rowTint = (t: LedgerRow) =>
+    personRow(
+      entryPerson(
+        t,
+        accounts.find((a) => a.id === t.accountId),
+      ),
+    );
   return (
     <>
       {picked.length > 0 && (
@@ -292,7 +300,13 @@ export function TransactionTable({
             {table.getRowModel().rows.map((row) => (
               <tr
                 key={row.id}
-                className={row.original.status === 'pending' ? 'pending-row' : undefined}
+                style={rowTint(row.original).style}
+                className={
+                  [
+                    row.original.status === 'pending' ? 'pending-row' : '',
+                    rowTint(row.original).className || '',
+                  ].join(' ') || undefined
+                }
               >
                 {row.getAllCells().map((cell) => (
                   <td

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Account, Transaction, TransactionData } from './model';
 import { settled, signedAmount } from './calculate';
 /** The person an account belongs to by default; '' is the vault owner. */
@@ -145,3 +146,30 @@ export function moveEntries({
 export const ME = '__me__';
 export const toOption = (person: string) => (person ? person : ME);
 export const fromOption = (value: string) => (value === ME ? '' : value);
+/**
+ * A steady colour for each other person, so their entries stand out in
+ * lists. The vault owner has none. Chosen to stay clear of the lime and
+ * coral used for credit and debit.
+ */
+const PERSON_COLORS = [
+  '#6aa8ff',
+  '#b79cff',
+  '#4fd1c5',
+  '#ffc857',
+  '#ff8fc7',
+  '#7ee0ff',
+  '#c3a37a',
+  '#a3e3a1',
+];
+export function personColor(person: string) {
+  const name = person.trim().toLowerCase();
+  if (!name) return undefined;
+  let hash = 0;
+  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return PERSON_COLORS[hash % PERSON_COLORS.length];
+}
+/** Row props that tint an entry by whose money it is. */
+export function personRow(person: string) {
+  const color = personColor(person);
+  return color ? { className: 'has-person', style: { '--person': color } as CSSProperties } : {};
+}

@@ -16,13 +16,14 @@ import { monthLabel, today } from '@/lib/utils';
 import { MonthPicker } from '../layout/page';
 import { TopbarActions } from '../layout/topbar-slot';
 import { PersonSwitch, usePersonView } from '../layout/person-view';
-import { entryPerson, hasMoneyIn, personView } from '@/lib/ledger/people';
+import { entryPerson, hasMoneyIn, personRow, personView } from '@/lib/ledger/people';
 import { Button } from '../ui/button';
 import { Empty } from '../ui/controls';
 import { EntriesDialog, type EntriesStart } from '../transactions/entries-dialog';
 import { AccountForm } from '../accounts/account-form';
 import { useSettle } from '../transactions/use-settle';
 import { EntryIcon } from '../transactions/entry-icon';
+import { CopyNumber } from '../ui/copy-number';
 import { OwedCard, SettleDialog } from './owed';
 import { isIou, paidForPerson } from '@/lib/ledger/iou';
 import { toast } from 'sonner';
@@ -230,6 +231,7 @@ export function Overview() {
               <strong className="ov-balance-value">
                 {splitMoney(data.main, data.currency)[0]}
                 <small>{splitMoney(data.main, data.currency)[1]}</small>
+                <CopyNumber value={displayMoney(data.main, data.currency)} label="balance" />
               </strong>
               <span className="ov-balance-sub">
                 In hand right now
@@ -269,6 +271,7 @@ export function Overview() {
                 </span>
                 <strong className="credit-text">
                   +{displayMoney(data.received, data.currency)}
+                  <CopyNumber value={displayMoney(data.received, data.currency)} label="credit" />
                 </strong>
                 <span className="ov-note">
                   {data.receivedCount} {data.receivedCount === 1 ? 'entry' : 'entries'}
@@ -280,7 +283,10 @@ export function Overview() {
                   <i className="ov-dot out" />
                   Debit {isThisMonth ? 'this month' : `in ${monthLabel(month)}`}
                 </span>
-                <strong className="debit-text">−{displayMoney(data.paid, data.currency)}</strong>
+                <strong className="debit-text">
+                  −{displayMoney(data.paid, data.currency)}
+                  <CopyNumber value={displayMoney(data.paid, data.currency)} label="debit" />
+                </strong>
                 <span className="ov-note">
                   {data.paidCount} {data.paidCount === 1 ? 'entry' : 'entries'}
                 </span>
@@ -316,7 +322,13 @@ export function Overview() {
                   <i className="ov-ring in" />
                   To be received
                 </span>
-                <strong>{displayMoney(data.open.toReceive, data.currency)}</strong>
+                <strong>
+                  {displayMoney(data.open.toReceive, data.currency)}
+                  <CopyNumber
+                    value={displayMoney(data.open.toReceive, data.currency)}
+                    label="to be received"
+                  />
+                </strong>
                 <span className="ov-note">
                   {nextDue('credit')
                     ? `Next due ${dueText(nextDue('credit')!.date, now)}`
@@ -329,7 +341,13 @@ export function Overview() {
                   <i className="ov-ring out" />
                   To be paid
                 </span>
-                <strong>{displayMoney(data.open.toPay, data.currency)}</strong>
+                <strong>
+                  {displayMoney(data.open.toPay, data.currency)}
+                  <CopyNumber
+                    value={displayMoney(data.open.toPay, data.currency)}
+                    label="to be paid"
+                  />
+                </strong>
                 <span className="ov-note">
                   {nextDue('debit')
                     ? `Next due ${dueText(nextDue('debit')!.date, now)}`
@@ -395,7 +413,7 @@ export function Overview() {
                           amount = BigInt(t.amount) < 0n ? -BigInt(t.amount) : BigInt(t.amount),
                           detail = t.reference || t.notes.split('\n')[0];
                         return (
-                          <tr key={t.id}>
+                          <tr key={t.id} {...personRow(entryPerson(t, a))}>
                             <td>
                               <div className="ov-detail">
                                 <EntryIcon entry={t} />
@@ -403,7 +421,12 @@ export function Overview() {
                                   <strong>
                                     {t.description}
                                     {person === null && entryPerson(t, a) && (
-                                      <span className="person-chip">{entryPerson(t, a)}</span>
+                                      <span
+                                        className="person-chip has-person"
+                                        style={personRow(entryPerson(t, a)).style}
+                                      >
+                                        {entryPerson(t, a)}
+                                      </span>
                                     )}
                                     {data.paidForIds.has(t.id) && (
                                       <span className="person-chip">
@@ -468,7 +491,7 @@ export function Overview() {
                       incoming = t.type === 'credit',
                       overdue = t.date < now;
                     return (
-                      <li key={t.id}>
+                      <li key={t.id} {...personRow(entryPerson(t, a))}>
                         <button
                           type="button"
                           className={`ov-tick ${incoming ? 'in' : 'out'}`}

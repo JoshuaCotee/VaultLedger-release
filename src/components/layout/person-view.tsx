@@ -1,7 +1,7 @@
 'use client';
 import { createContext, useContext, useState } from 'react';
 import { useVault } from '../vault/context';
-import { people } from '@/lib/ledger/people';
+import { people, personColor } from '@/lib/ledger/people';
 /**
  * Whose money the workspace is showing: null for everyone, '' for the vault
  * owner, or another person's name. Kept in memory only, so no names leave the
@@ -50,6 +50,13 @@ export function PersonSwitch() {
           className={person === value ? 'active' : undefined}
           onClick={() => setPerson(value)}
         >
+          {value && personColor(value) && (
+            <i
+              className="person-dot"
+              style={{ background: personColor(value) }}
+              aria-hidden="true"
+            />
+          )}
           {label}
         </button>
       ))}

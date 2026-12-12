@@ -14,7 +14,7 @@ export function VaultMark({ size = 28 }: { size?: number }) {
         d="M364 470V390a148 148 0 0 1 296 0V470"
         fill="none"
         stroke="#0B0B0C"
-        strokeWidth={size <= 32 ? 72 : 60}
+        strokeWidth={size <= 32 ? 50 : 60}
         strokeLinecap="round"
       />
       <path

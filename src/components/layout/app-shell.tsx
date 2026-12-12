@@ -27,7 +27,7 @@ import { TopbarSlot } from './topbar-slot';
 import { VaultMark } from '../brand/vault-mark';
 import { PersonViewProvider } from './person-view';
 import { AccountIcon } from '../accounts/account-card';
-import { belongsTo, people, personOf } from '@/lib/ledger/people';
+import { belongsTo, people, personColor, personOf } from '@/lib/ledger/people';
 const navigation = [
   { href: '/', label: 'Overview', icon: LayoutGrid },
   { href: '/transactions', label: 'All entries', icon: AlignLeft },
@@ -124,7 +124,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         .filter(([, , list]) => list.length)
         .map(([key, heading, list]) => (
           <div className="nav-group" key={key || '*'}>
-            <div className="nav-heading">{heading}</div>
+            <div className="nav-heading">
+              {key && (
+                <i
+                  className="person-dot"
+                  style={{ background: personColor(key) }}
+                  aria-hidden="true"
+                />
+              )}
+              {heading}
+            </div>
             {list.slice(0, 6).map((a) => (
               <Link
                 key={a.id}
