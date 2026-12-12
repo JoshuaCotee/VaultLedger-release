@@ -71,6 +71,7 @@ export function CsvDialog({ onClose }: { onClose: () => void }) {
                 .filter((a) => tab === 'export' || !a.archived)
                 .map((a) => (
                   <option key={a.id} value={a.id}>
+                    {a.person ? `${a.person}: ` : ''}
                     {a.name} · {a.currency}
                     {a.archived ? ' (archived)' : ''}
                   </option>
@@ -229,6 +230,8 @@ export function CsvDialog({ onClose }: { onClose: () => void }) {
                             'Optional. Must match the selected account.',
                             'Required for adjustments. Balance before correction.',
                             'Required for adjustments. Balance after correction.',
+                            'Optional. pending for a future entry; blank for a completed entry.',
+                            "Optional. Whose money it is; blank uses the account's person.",
                           ][i]
                         }
                       </td>
@@ -242,8 +245,9 @@ export function CsvDialog({ onClose }: { onClose: () => void }) {
               difference between the two balances. Quote text containing commas or line breaks.
             </p>
             <p className="hint">
-              Exact matches compare date, type, amount, text and adjustment balances. Turn off “Skip
-              exact matches” to keep repeated payments. Re-importing with it off adds duplicates.
+              Exact matches compare date, type, status, amount, text and adjustment balances. Turn
+              off “Skip exact matches” to keep repeated payments. Re-importing with it off adds
+              duplicates.
             </p>
             <Button
               variant="secondary"

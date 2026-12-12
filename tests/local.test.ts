@@ -24,7 +24,22 @@ test('batch import validates every row before returning a saveable batch', () =>
   assert.throws(() => batchEntries(rows, 'USD'));
   assert.throws(() => batchEntries([{ ...rows[0], date: '2026-02-30' }], 'KWD'));
   assert.throws(() => batchEntries([{ ...rows[0], amount: '0' }], 'KWD'));
+  assert.deepEqual(
+    pasteRows('2026-12-01\tReceived\t5\tPlain\n2026-12-02\tpaid\t1\tWords').map((r) => r.type),
+    ['credit', 'debit'],
+  );
   assert.throws(() => pasteRows('2026-12-01\tadjustment\t12\tNo'));
+  const [mine, hers] = pasteRows('2026-12-01\tpaid\t5\tLunch\n2026-12-01\tpaid\t7\tBus\tSara');
+  assert.equal(mine.person, undefined);
+  assert.equal(hers.person, 'Sara');
+  const [noted] = pasteRows('2026-12-01\tdebit\t9\tFuel\t\tINV-7\tTrip to Ali');
+  assert.equal(noted.person, undefined);
+  assert.equal(noted.reference, 'INV-7');
+  assert.equal(batchEntries([noted], 'USD')[0].notes, 'Trip to Ali');
+  assert.deepEqual(
+    batchEntries([mine, hers], 'USD').map((t) => t.person),
+    [undefined, 'Sara'],
+  );
   assert.throws(() => batchEntries(Array(251).fill(rows[0]), 'KWD'));
 });
 test('custom account logos accept bounded raster formats only', () => {

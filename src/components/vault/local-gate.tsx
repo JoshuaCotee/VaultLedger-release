@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Fingerprint, KeyRound, LockKeyhole, ArrowRight, FolderOpen } from 'lucide-react';
+import { Fingerprint, KeyRound, ArrowRight, FolderOpen } from 'lucide-react';
 import { native } from '@/lib/desktop/native';
 import { importKey, unbase64 } from '@/lib/encryption/crypto';
 import { enableLockAudio } from '@/hooks/use-vault-lock';
 import { AuthFrame } from '../auth/auth-frame';
+import { VaultMark } from '../brand/vault-mark';
 import { Button } from '../ui/button';
 import { Field, Input, Select, Spinner } from '../ui/controls';
 export type LocalStatus = { owner: string | null; method: 'hello' | 'pin' | null; exists: boolean };
@@ -67,16 +68,11 @@ export function LocalGate({
     }
   }
   return (
-    <AuthFrame>
-      <span className="auth-glyph">
-        <LockKeyhole size={26} />
-      </span>
-      <span className="eyebrow">PRIVATE · LOCAL · YOURS</span>
+    <AuthFrame step={status.exists ? undefined : 1}>
+      <VaultMark size={48} />
       <h2>{status.exists ? 'Welcome back.' : 'Create your private vault.'}</h2>
       <p className="muted">
-        {status.exists
-          ? 'Unlock with your PIN or Windows Hello.'
-          : 'Choose how to unlock, then save your recovery key.'}
+        {status.exists ? 'Use your PIN or Windows Hello.' : 'Pick how you unlock it.'}
       </p>
       <form
         className="form-stack"
@@ -167,10 +163,7 @@ export function LocalGate({
           </Button>
         )}
         {!status.exists && (
-          <p className="hint">
-            Keep the recovery key somewhere safe. You’ll need it if this Windows account or device
-            is lost.
-          </p>
+          <p className="hint">Keep the recovery key safe. You need it if this PC is lost.</p>
         )}
       </form>
     </AuthFrame>

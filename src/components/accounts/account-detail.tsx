@@ -20,15 +20,16 @@ import { useVault } from '@/components/vault/context';
 import { PageHeader, MonthPicker } from '../layout/page';
 import { ReportSummary } from '../dashboard/summary';
 import { PrivateTransactionTable } from '../transactions/transaction-table';
-import { TransactionForm } from '../transactions/transaction-form';
+import { EntriesDialog } from '../transactions/entries-dialog';
 import { Button } from '../ui/button';
 import { Badge, Confirm, Modal, Field, Input, Spinner } from '../ui/controls';
 import { AccountForm } from './account-form';
 import { AccountIcon } from './account-card';
+import { AccountShares } from './account-shares';
 import {
   balance,
   decimalMoney,
-  formatMoney,
+  displayMoney,
   monthRange,
   parseMoney,
   report,
@@ -103,9 +104,10 @@ export function AccountDetail({ id }: { id: string }) {
       <PageHeader
         title={account.name}
         description={
-          account.provider?.type === 'bank' || !account.provider
+          (account.provider?.type === 'bank' || !account.provider
             ? account.bank.name || 'Bank'
-            : providerName(account.provider)
+            : providerName(account.provider)) +
+          (account.person ? ` · ${account.person}'s money` : '')
         }
         actions={
           <>
@@ -113,7 +115,7 @@ export function AccountDetail({ id }: { id: string }) {
               <Pencil size={16} /> Edit account
             </Button>
             <Button disabled={account.archived} onClick={() => setAdd(true)}>
-              <Plus size={17} /> Add transaction
+              <Plus size={17} /> New entry
             </Button>
           </>
         }
@@ -123,7 +125,7 @@ export function AccountDetail({ id }: { id: string }) {
           <AccountIcon account={account} />
           <div>
             <span className="muted">Current balance</span>
-            <strong>{formatMoney(balance(account, transactions), account.currency)}</strong>
+            <strong>{displayMoney(balance(account, transactions), account.currency)}</strong>
           </div>
           <Badge>{account.archived ? 'Archived' : account.currency}</Badge>
         </div>
@@ -131,6 +133,7 @@ export function AccountDetail({ id }: { id: string }) {
           <Scale size={16} /> Reconcile balance
         </Button>
       </section>
+      <AccountShares account={account} transactions={transactions} />
       <section className="card">
         <button className="bank-toggle" onClick={() => setBank(!bank)} aria-expanded={bank}>
           <span>
@@ -250,12 +253,15 @@ export function AccountDetail({ id }: { id: string }) {
         </div>
       </section>
       <AccountForm open={edit} onOpenChange={setEdit} account={account} />
-      <TransactionForm open={add} onOpenChange={setAdd} accountId={id} />
+      <EntriesDialog
+        start={add ? { mode: 'new', accountId: id } : null}
+        onClose={() => setAdd(false)}
+      />
       <Modal
         open={reconcile}
         onOpenChange={setReconcile}
         title="Reconcile account balance"
-        description="Record an adjustment with its reason. Your existing transactions are preserved."
+        description="Set the real balance. Past entries stay as they are."
       >
         <ReconcileForm account={account} onDone={() => setReconcile(false)} />
       </Modal>
@@ -304,7 +310,7 @@ function ReconcileForm({ account, onDone }: { account: Account; onDone: () => vo
       <div className="modal-body form-stack">
         <div className="reconcile-previous">
           <span>Calculated balance on selected date</span>
-          <strong>{formatMoney(previous, account.currency)}</strong>
+          <strong>{displayMoney(previous, account.currency)}</strong>
         </div>
         <Field label="Reconciliation date">
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />

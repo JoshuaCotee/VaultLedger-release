@@ -70,7 +70,9 @@ test('CSV protects spreadsheet formula cells without losing original text', () =
   assert.ok(transactionCsv([], 'USD').startsWith('\ufeff' + csvHeader + '\r\n'));
 });
 test('CSV preserves adjustments and only skips exact matches when requested', () => {
-  const csv = csvHeader + '\n2026-01-01,adjustment,-1.50,Correction,,,USD,5.00,3.50';
+  const csv =
+    'date,type,amount,description,reference,notes,currency,previous_balance,new_balance' +
+    '\n2026-01-01,adjustment,-1.50,Correction,,,USD,5.00,3.50';
   const [row] = parseTransactionCsv(csv, 'USD');
   assert.deepEqual(row.reconciliation, { previousBalance: '500', newBalance: '350' });
   assert.equal(row.amount, '-150');
@@ -79,4 +81,19 @@ test('CSV preserves adjustments and only skips exact matches when requested', ()
   assert.equal(uniqueCsvEntries([row, row], []).length, 1);
   assert.equal(uniqueCsvEntries([row], [row]).length, 0);
   assert.equal(uniqueCsvEntries([{ ...row, notes: 'Different' }], [row]).length, 1);
+});
+
+test('CSV preserves pending entries without merging them with settled payments', () => {
+  const [pending] = parseTransactionCsv(
+    header + ',status\n2026-12-20,debit,25,Upcoming bill,pending',
+    'USD',
+  );
+  assert.equal(pending.status, 'pending');
+  assert.equal(parseTransactionCsv(transactionCsv([pending], 'USD'), 'USD')[0].status, 'pending');
+  const { status: _status, ...settled } = pending;
+  assert.equal(uniqueCsvEntries([pending], [settled]).length, 1);
+  assert.equal(uniqueCsvEntries([pending], [pending]).length, 0);
+  assert.throws(() =>
+    parseTransactionCsv(header + ',status\n2026-12-20,debit,25,Bill,unknown', 'USD'),
+  );
 });

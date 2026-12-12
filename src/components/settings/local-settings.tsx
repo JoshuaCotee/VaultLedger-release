@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
-import { Download, Fingerprint, History, KeyRound, Volume2 } from 'lucide-react';
+import { Download, Fingerprint, History, KeyRound, ShieldCheck, Volume2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { native, type StorageLocationInfo } from '@/lib/desktop/native';
+import { appVersion } from '@/lib/app-version';
 import { previewLockSound } from '@/hooks/use-vault-lock';
 import { useVault } from '../vault/context';
 import { PageHeader } from '../layout/page';
@@ -11,6 +12,7 @@ import { Button } from '../ui/button';
 import { Checkbox, Field, Input, Modal, Select, Spinner } from '../ui/controls';
 import { CurrencySelect } from '../ui/currency-select';
 import { SupportButton, DeveloperButton } from '../support/support-modal';
+import { PeopleEditor } from '../people/people-editor';
 export function LocalSettings() {
   const v = useVault(),
     { theme, setTheme } = useTheme();
@@ -49,6 +51,7 @@ export function LocalSettings() {
               setBusy(true);
               try {
                 await v.savePreferences({
+                  ...v.preferences!,
                   version: 1,
                   name,
                   currency: currency as NonNullable<typeof v.preferences>['currency'],
@@ -86,6 +89,27 @@ export function LocalSettings() {
               <Button disabled={busy || v.working}>{busy && <Spinner />}Save preferences</Button>
             </footer>
           </form>
+        </section>
+        <section className="card" aria-labelledby="people-heading">
+          <header className="card-header">
+            <div>
+              <h2 id="people-heading">People</h2>
+              <p className="muted">Whose money you keep. Their entries show in their colour.</p>
+            </div>
+          </header>
+          <div className="settings-body">
+            <PeopleEditor
+              people={v.preferences?.people || []}
+              disabled={v.working}
+              onChange={async (people) => {
+                try {
+                  await v.savePreferences({ ...v.preferences!, people });
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : 'Unable to save.');
+                }
+              }}
+            />
+          </div>
         </section>
         <section className="card">
           <header className="card-header">
@@ -139,8 +163,11 @@ export function LocalSettings() {
           <div className="management-row">
             <div>
               <strong>Post-quantum protection</strong>
-              <p className="muted">ML-KEM-1024 + AES-256-GCM. Unique vault keys.</p>
+              <p className="muted">Built to stay safe even from future quantum computers.</p>
             </div>
+            <span className="pq-badge">
+              <ShieldCheck size={15} /> Protected
+            </span>
           </div>
         </section>
         <section className="card">
@@ -195,7 +222,7 @@ export function LocalSettings() {
             <p className="muted">Like your private little ledger?</p>
             <SupportButton />
             <DeveloperButton />
-            <p className="hint">VaultLedger 1.0.0 · Windows</p>
+            <p className="hint">VaultLedger {appVersion} · Windows</p>
           </div>
         </section>
       </div>

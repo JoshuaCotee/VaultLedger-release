@@ -81,3 +81,48 @@ test('reconciliation is a signed ledger entry with validated before/after histor
   assert.ok(!transactionSchema.safeParse({ ...data, amount: '50' }).success);
   assert.ok(!transactionSchema.safeParse({ ...data, type: 'credit', amount: '0' }).success);
 });
+test('pending entries never change balances, ledgers or reports', async () => {
+  const { pendingTotals, settled } = await import('../src/lib/ledger/calculate');
+  const due = (id: string, type: 'credit' | 'debit', amount: string): Transaction => ({
+    ...tx(id, type, amount, '2026-12-20'),
+    status: 'pending',
+  });
+  const entries = [tx('1', 'credit', '1000'), due('2', 'debit', '300'), due('3', 'credit', '50')];
+  assert.equal(balance({ openingBalance: '0' }, entries), '1000');
+  assert.equal(ledger('0', entries).length, 1);
+  const r = report({ openingBalance: '0' }, entries, '2026-12-01', '2026-12-31');
+  assert.equal(r.credits, '1000');
+  assert.equal(r.debits, '0');
+  assert.equal(settled(entries).length, 1);
+  assert.deepEqual(pendingTotals(entries), { toReceive: '50', toPay: '300' });
+});
+test('pending status is optional, and adjustments cannot be pending', () => {
+  const base = {
+    type: 'debit' as const,
+    amount: '100',
+    date: '2026-12-20',
+    description: 'Electricity bill',
+    reference: '',
+    notes: '',
+    createdAt: '2026-12-08T00:00:00.000Z',
+    updatedAt: '2026-12-08T00:00:00.000Z',
+  };
+  assert.ok(transactionSchema.safeParse(base).success);
+  assert.ok(transactionSchema.safeParse({ ...base, status: 'pending' }).success);
+  assert.ok(!transactionSchema.safeParse({ ...base, status: 'later' }).success);
+  assert.ok(
+    !transactionSchema.safeParse({
+      ...base,
+      type: 'adjustment',
+      status: 'pending',
+      reconciliation: { previousBalance: '0', newBalance: '100' },
+    }).success,
+  );
+});
+test('dashboard money labels are short but unambiguous', async () => {
+  const { displayMoney } = await import('../src/lib/ledger/calculate');
+  assert.equal(displayMoney('1248050', 'USD'), '$12,480.50');
+  assert.equal(displayMoney('-4500', 'USD'), '−$45.00');
+  assert.equal(displayMoney('20000', 'KWD'), 'KWD 20.000');
+  assert.equal(displayMoney('4000', 'CAD'), 'CA$40.00');
+});

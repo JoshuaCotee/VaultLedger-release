@@ -29,8 +29,49 @@ export function formatMoney(value: string | bigint, currency: string): string {
   const symbol = currencyInfo(currency).symbol;
   return `${decimal.startsWith('-') ? '−' : ''}${currency}${symbol !== currency ? ' ' + symbol : ''} ${grouped}${fraction ? '.' + fraction : ''}`;
 }
+const shortSymbols = new Map<string, string>();
+/**
+ * Short money label for dashboards: "$12,480.50", "CA$40.00", "€3.10", "KWD 20.000".
+ * Uses the platform's distinguishing symbol (USD "$", CAD "CA$") and falls back to formatMoney.
+ */
+export function displayMoney(value: string | bigint, currency: string): string {
+  let symbol = shortSymbols.get(currency);
+  if (symbol === undefined) {
+    try {
+      symbol =
+        new Intl.NumberFormat('en-US', { style: 'currency', currency })
+          .formatToParts(0)
+          .find((p) => p.type === 'currency')?.value || '';
+    } catch {
+      symbol = '';
+    }
+    shortSymbols.set(currency, symbol);
+  }
+  if (!symbol) return formatMoney(value, currency);
+  const decimal = decimalMoney(value, currency),
+    [whole, fraction] = decimal.replace('-', '').split('.'),
+    grouped = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(BigInt(whole));
+  return `${decimal.startsWith('-') ? '−' : ''}${symbol}${/[A-Za-z]$/.test(symbol) ? '\u00a0' : ''}${grouped}${fraction ? '.' + fraction : ''}`;
+}
 export function signedAmount(t: Pick<Transaction, 'type' | 'amount'>): bigint {
   return t.type === 'debit' ? -BigInt(t.amount) : BigInt(t.amount);
+}
+export function isPending(t: Pick<Transaction, 'status'>): boolean {
+  return t.status === 'pending';
+}
+/** Entries that already happened. Pending ones (to be received / to be paid) never touch a balance. */
+export function settled<T extends Pick<Transaction, 'status'>>(transactions: T[]): T[] {
+  return transactions.filter((t) => !isPending(t));
+}
+export function pendingTotals(transactions: Pick<Transaction, 'status' | 'type' | 'amount'>[]) {
+  let toReceive = 0n,
+    toPay = 0n;
+  for (const t of transactions)
+    if (isPending(t)) {
+      if (t.type === 'credit') toReceive += BigInt(t.amount);
+      else if (t.type === 'debit') toPay += BigInt(t.amount);
+    }
+  return { toReceive: toReceive.toString(), toPay: toPay.toString() };
 }
 export function ordered(transactions: Transaction[]): Transaction[] {
   return [...transactions].sort(
@@ -42,7 +83,7 @@ export function ordered(transactions: Transaction[]): Transaction[] {
 }
 export function ledger(opening: string, transactions: Transaction[]) {
   let balance = BigInt(opening);
-  return ordered(transactions).map((transaction) => ({
+  return ordered(settled(transactions)).map((transaction) => ({
     ...transaction,
     runningBalance: (balance += signedAmount(transaction)).toString(),
   }));
@@ -51,7 +92,7 @@ export function balance(
   account: Pick<Account, 'openingBalance'>,
   transactions: Transaction[],
 ): string {
-  return transactions
+  return settled(transactions)
     .reduce((sum, t) => sum + signedAmount(t), BigInt(account.openingBalance))
     .toString();
 }
@@ -61,7 +102,7 @@ export function report(
   from: string,
   to: string,
 ) {
-  const all = ordered(transactions);
+  const all = ordered(settled(transactions));
   const opening = all
     .filter((t) => t.date < from)
     .reduce((sum, t) => sum + signedAmount(t), BigInt(account.openingBalance));

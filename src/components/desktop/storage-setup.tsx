@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { FolderOpen, HardDrive, ShieldCheck } from 'lucide-react';
+import { FolderOpen, HardDrive } from 'lucide-react';
 import { native, type StorageLocationInfo } from '@/lib/desktop/native';
 import { AuthFrame } from '../auth/auth-frame';
 import { Button } from '../ui/button';
@@ -29,18 +29,15 @@ export function StorageSetup({
     }
   }
   return (
-    <AuthFrame>
+    <AuthFrame step={info.configured ? undefined : 0}>
       <span className="auth-glyph">
         <HardDrive size={26} />
       </span>
-      <span className="eyebrow">SET UP THIS WINDOWS DEVICE</span>
-      <h2>
-        {info.configured ? 'Reconnect your encrypted folder.' : 'Where should your vault live?'}
-      </h2>
+      <h2>{info.configured ? 'Reconnect your folder' : 'Choose a folder'}</h2>
       <p className="muted">
         {info.configured
-          ? 'Your chosen drive or folder is unavailable. Reconnect it, then retry to open your existing records.'
-          : 'Choose a drive or folder for your encrypted records.'}
+          ? 'Your vault folder is missing. Reconnect the drive, then retry.'
+          : 'Your encrypted vault is saved here.'}
       </p>
       <div className="storage-location-preview">
         <HardDrive size={19} />
@@ -75,11 +72,8 @@ export function StorageSetup({
         )}
         <p className="hint">
           {info.configured
-            ? 'No replacement vault has been created. Your encrypted files remain in their saved location.'
-            : 'Creates a “VaultLedger Data” folder. Keep this drive connected while using the app.'}
-        </p>
-        <p className="storage-privacy-note">
-          <ShieldCheck size={16} /> Your data stays encrypted wherever you store it.
+            ? 'Nothing has been changed or replaced.'
+            : 'Keep this drive connected while you use the app.'}
         </p>
       </div>
     </AuthFrame>

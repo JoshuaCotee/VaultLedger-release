@@ -143,6 +143,6 @@ namespace VaultLedger.Setup
         }
         private void ShowLocation() { locationLabel.Text = location; locationLabel.ToolTip = location; }
         private void Record(string action, string value) { if (trace != null) trace.Record(action, value); }
-        private void ShowError(string text) { status.Visibility = Visibility.Visible; status.Text = text; status.Foreground = new SolidColorBrush(Color.FromRgb(164, 48, 61)); }
+        private void ShowError(string text) { status.Visibility = Visibility.Visible; status.Text = text; status.Foreground = new SolidColorBrush(Color.FromRgb(255, 122, 102)); }
     }
 }

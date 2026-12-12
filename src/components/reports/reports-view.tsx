@@ -29,6 +29,7 @@ export function ReportsView() {
         <Select aria-label="Report account" value={id} onChange={(e) => setId(e.target.value)}>
           {v.accounts.map((a) => (
             <option key={a.id} value={a.id}>
+              {a.person ? `${a.person}: ` : ''}
               {a.name}
               {a.archived ? ' (archived)' : ''} · {a.currency}
             </option>
