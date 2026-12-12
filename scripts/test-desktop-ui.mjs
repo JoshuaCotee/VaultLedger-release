@@ -96,6 +96,8 @@ try {
   await page.getByLabel('What should we call you?', { exact: true }).fill('Alex');
   await currency('Default currency', 'KWD');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('heading', { name: 'Your accounts', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Skip for now', exact: true }).click();
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await page.getByRole('button', { name: 'Open my workspace', exact: true }).click();
   await page.getByRole('heading', { name: /^Good (morning|afternoon|evening)/ }).waitFor();
@@ -108,6 +110,12 @@ try {
     0,
     'New public vaults have no preset accounts',
   );
+  await page.getByRole('button', { name: 'Add an account', exact: true }).click();
+  await page.getByRole('dialog', { name: 'New account', exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  const discardAccount = page.getByRole('button', { name: 'Discard changes', exact: true });
+  if (await discardAccount.isVisible().catch(() => false)) await discardAccount.click();
+  await page.getByRole('dialog', { name: 'New account', exact: true }).waitFor({ state: 'hidden' });
   assert.equal(await page.getByText('Vault unlocked', { exact: true }).count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Refresh', exact: true }).count(), 0);
   await page.getByRole('button', { name: 'Buy me a coffee', exact: true }).click();
@@ -483,7 +491,7 @@ try {
   await page.getByRole('button', { name: 'Save unlock method', exact: true }).click();
   await page.getByRole('button', { name: 'Lock vault', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel', exact: true }).click();
-  assert.equal(await page.getByRole('heading', { name: 'Settings', exact: true }).count(), 1);
+  await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
   await page.reload();
   await unlock('765432');
   await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();

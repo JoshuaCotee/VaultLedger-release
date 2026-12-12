@@ -208,7 +208,7 @@ export function TransactionTable({
                         {onDelete && (
                           <Confirm
                             title="Delete transaction?"
-                            description="This entry will be removed and running balances will be recalculated. An encrypted audit record will be retained."
+                            description="Balances update. A private record of the change is kept."
                             onConfirm={async () => {
                               try {
                                 await onDelete(c.row.original);
@@ -248,11 +248,7 @@ export function TransactionTable({
   });
   if (!rows.length)
     return (
-      <Empty
-        icon={ReceiptText}
-        title="No transactions to show"
-        description="Entries matching this view will appear here."
-      />
+      <Empty icon={ReceiptText} title="No transactions to show" description="Try other filters." />
     );
   const picked = rows.filter((r) => selected.has(r.id));
   return (

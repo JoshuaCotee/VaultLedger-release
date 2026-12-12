@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { Copy, Minus, ShieldCheck, Square, X } from 'lucide-react';
+import { Copy, Minus, Square, X } from 'lucide-react';
+import { VaultMark } from '../../src/components/brand/vault-mark';
 
 export function TitleBar() {
   const [maximized, setMaximized] = useState(false);
@@ -30,7 +31,7 @@ export function TitleBar() {
   return (
     <header className="desktop-titlebar">
       <div className="desktop-drag-area" data-tauri-drag-region>
-        <ShieldCheck size={16} aria-hidden="true" data-tauri-drag-region />
+        <VaultMark size={18} />
         <span data-tauri-drag-region>VaultLedger</span>
       </div>
       <div className="desktop-window-controls">

@@ -1,6 +1,5 @@
 'use client';
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
 import { ArrowDown, ArrowUp, Check, Landmark, Pencil, Plus, ReceiptText } from 'lucide-react';
 import { useVault } from '@/components/vault/context';
 import type { Account, Transaction } from '@/lib/ledger/model';
@@ -21,6 +20,7 @@ import { entryPerson, hasMoneyIn, personView } from '@/lib/ledger/people';
 import { Button } from '../ui/button';
 import { Empty } from '../ui/controls';
 import { EntriesDialog, type EntriesStart } from '../transactions/entries-dialog';
+import { AccountForm } from '../accounts/account-form';
 import { useSettle } from '../transactions/use-settle';
 import { EntryIcon } from '../transactions/entry-icon';
 import { OwedCard, SettleDialog } from './owed';
@@ -80,10 +80,10 @@ export function Overview() {
     now = today(),
     [month, setMonth] = useState(now.slice(0, 7)),
     [sheet, setSheet] = useState<EntriesStart | null>(null),
+    [creatingAccount, setCreatingAccount] = useState(false),
     [filter, setFilter] = useState<Filter>('all'),
     [settleOne, setSettleOne] = useState<Transaction>();
-  const { person } = usePersonView(),
-    usable = v.accounts.some((a) => !a.archived);
+  const { person } = usePersonView();
   const active = useMemo(
     () => v.accounts.filter((a) => !a.archived && hasMoneyIn(a, v.transactions, person)),
     [v.accounts, v.transactions, person],
@@ -188,10 +188,7 @@ export function Overview() {
       </header>
       <TopbarActions>
         <MonthPicker value={month} onChange={setMonth} />
-        <Button
-          onClick={() => setSheet({ mode: 'new', type: 'credit', pending: false })}
-          disabled={!usable}
-        >
+        <Button onClick={() => setSheet({ mode: 'new', type: 'credit', pending: false })}>
           <Plus size={17} /> New entry
         </Button>
       </TopbarActions>
@@ -200,11 +197,11 @@ export function Overview() {
         <div className="card">
           <Empty
             icon={Landmark}
-            title="Your accounts belong here"
-            description="Add a bank, wallet or cash account to start your private ledger."
+            title="No accounts yet"
+            description="Add a bank, wallet or cash account."
           >
-            <Button asChild>
-              <Link href="/accounts">Add an account</Link>
+            <Button onClick={() => setCreatingAccount(true)}>
+              <Plus size={16} /> Add an account
             </Button>
           </Empty>
         </div>
@@ -542,6 +539,7 @@ export function Overview() {
         </>
       )}
       <EntriesDialog start={sheet} onClose={() => setSheet(null)} />
+      <AccountForm open={creatingAccount} onOpenChange={setCreatingAccount} />
       <SettleDialog
         title={settleOne ? settleOne.description.split(' · ')[0] : ''}
         items={settleOne ? [settleOne] : []}

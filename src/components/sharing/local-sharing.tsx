@@ -103,7 +103,7 @@ export function LocalSharing() {
         <footer className="modal-footer">
           <Confirm
             title="Share this statement?"
-            description="The recipient can read the selected transactions with the statement and its key. Bank details are excluded."
+            description="Anyone with the file and its key can read these entries. Bank details are left out."
             tone="default"
             actionLabel="Save files"
             onConfirm={save}

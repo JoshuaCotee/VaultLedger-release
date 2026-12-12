@@ -67,16 +67,13 @@ export function LocalGate({
     }
   }
   return (
-    <AuthFrame>
+    <AuthFrame step={status.exists ? undefined : 1}>
       <span className="auth-glyph">
         <LockKeyhole size={26} />
       </span>
-      <span className="eyebrow">PRIVATE · LOCAL · YOURS</span>
       <h2>{status.exists ? 'Welcome back.' : 'Create your private vault.'}</h2>
       <p className="muted">
-        {status.exists
-          ? 'Unlock with your PIN or Windows Hello.'
-          : 'Choose how to unlock, then save your recovery key.'}
+        {status.exists ? 'Use your PIN or Windows Hello.' : 'Pick how you unlock it.'}
       </p>
       <form
         className="form-stack"
@@ -167,10 +164,7 @@ export function LocalGate({
           </Button>
         )}
         {!status.exists && (
-          <p className="hint">
-            Keep the recovery key somewhere safe. You’ll need it if this Windows account or device
-            is lost.
-          </p>
+          <p className="hint">Keep the recovery key safe. You need it if this PC is lost.</p>
         )}
       </form>
     </AuthFrame>

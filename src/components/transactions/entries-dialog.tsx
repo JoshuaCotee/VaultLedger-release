@@ -13,6 +13,7 @@ import { addDays, today } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { Checkbox, DiscardButton, Modal, Select, Spinner, Textarea } from '../ui/controls';
 import { AmountInput } from '../ui/amount-input';
+import { AccountForm } from '../accounts/account-form';
 /** One editable line in the entries sheet. */
 type Row = {
   key: string;
@@ -62,10 +63,13 @@ function keyOf(start: EntriesStart) {
 function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => void }) {
   const v = useVault(),
     accounts = v.accounts.filter((a) => !a.archived),
+    [creating, setCreating] = useState(false),
     others = people(v.accounts, v.transactions),
     me = v.preferences?.name.trim().split(/\s+/)[0],
     sheet = useRef<HTMLDivElement>(null);
   const accountOf = (id: string) => v.accounts.find((a) => a.id === id);
+  // Rows started before any account existed use the first one once it does.
+  const fallbackId = accounts[0]?.id || '';
   const blank = (from?: Partial<Row>): Row => {
     const account =
       accountOf(from?.accountId || (start.mode === 'new' ? start.accountId || '' : '')) ||
@@ -228,7 +232,7 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
         changed: { data: TransactionData; account: Account; previous: Transaction }[] = [];
       rows.forEach((row, index) => {
         if (isBlank(row)) return;
-        const account = accountOf(row.accountId);
+        const account = accountOf(row.accountId || fallbackId);
         if (!account) throw new Error(`Row ${index + 1}: choose an account.`);
         let data: TransactionData;
         try {
@@ -290,14 +294,11 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
         if (!open) onClose();
       }}
       title={title}
-      description={
-        editing
-          ? 'Change any row, then save.'
-          : 'Add one or many. Press Enter to start the next row, Ctrl+Enter to save.'
-      }
+      description={editing ? undefined : 'Enter adds a row. Ctrl+Enter saves.'}
       wide
       confirmDiscard={dirty}
     >
+      <AccountForm open={creating} onOpenChange={setCreating} />
       <form
         className="entries-dialog"
         onSubmit={(e) => {
@@ -305,9 +306,21 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
           void save();
         }}
       >
-        <div className="entries-sheet" ref={sheet}>
+        {!accounts.length && (
+          <div className="entries-empty">
+            <strong>Add an account first</strong>
+            <p className="muted">
+              Entries belong to an account, such as your bank, a wallet or cash. Create one and
+              you&apos;ll come straight back here.
+            </p>
+            <Button type="button" onClick={() => setCreating(true)}>
+              <Plus size={16} /> Create account
+            </Button>
+          </div>
+        )}
+        <div className="entries-sheet" ref={sheet} hidden={!accounts.length}>
           {rows.map((row, index) => {
-            const account = accountOf(row.accountId),
+            const account = accountOf(row.accountId || fallbackId),
               n = index + 1,
               forOther =
                 row.type === 'debit' &&
@@ -375,7 +388,7 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
                     <span>Account</span>
                     <Select
                       aria-label={`Account for entry ${n}`}
-                      value={row.accountId}
+                      value={row.accountId || fallbackId}
                       disabled={Boolean(row.original)}
                       onChange={(e) => update(row.key, { accountId: e.target.value })}
                     >
@@ -504,7 +517,7 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
             );
           })}
         </div>
-        {!editing && (
+        {!editing && accounts.length > 0 && (
           <div className="entries-tools">
             <Button
               type="button"

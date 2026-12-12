@@ -5141,3 +5141,673 @@ tr:hover .ov-quick,
 .person-chip {
   vertical-align: middle;
 }
+
+/* ------------------------------------------------------------------
+   Smoothness pass
+   ------------------------------------------------------------------ */
+/* Dropdowns and dialogs lock scrolling without removing the scroll bar,
+   so the page never jumps sideways when one opens. */
+html {
+  scrollbar-gutter: stable;
+}
+html body[data-scroll-locked] {
+  overflow: visible !important;
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Menus and popovers sit on their own raised surface. */
+:root {
+  --menu: #ffffff;
+  --menu-line: #d9d8d0;
+  --menu-shadow: 0 18px 48px #1414132e, 0 2px 6px #14141314;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dark {
+  --menu: #1c1c1f;
+  --menu-line: #34343a;
+  --menu-shadow: 0 22px 60px #000c, 0 2px 8px #0008;
+}
+.custom-select-content,
+.calculator-popover,
+.month-popover,
+.currency-popover {
+  background: var(--menu);
+  border: 1px solid var(--menu-line);
+  border-radius: 12px;
+  box-shadow: var(--menu-shadow);
+  padding: 4px;
+}
+.custom-select-item,
+.currency-option {
+  border-radius: 8px;
+  padding: 9px 10px;
+  transition: background 0.12s;
+}
+.custom-select-item:focus-visible,
+.custom-select-item:focus,
+.currency-option:focus-visible,
+[role='option']:focus-visible {
+  outline: none;
+}
+.custom-select-item[data-highlighted],
+.currency-option[data-active] {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  box-shadow: none;
+}
+.custom-select-item[data-state='checked'] {
+  color: var(--text);
+}
+.custom-select-item[data-state='checked'] svg {
+  color: var(--received);
+}
+/* Buttons and fields that are boxes show one ring, not a ring plus an outline. */
+.input:focus-visible,
+.custom-select-trigger:focus-visible,
+.custom-select-trigger[data-state='open'] {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+/* Motion: quick and quiet. */
+@keyframes vl-pop-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px)) scale(0.98);
+  }
+}
+@keyframes vl-pop-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 6px)) scale(0.98);
+  }
+}
+@keyframes vl-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vl-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vl-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@keyframes vl-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.modal[data-state='open'] {
+  animation: vl-pop-in 0.18s var(--ease-out);
+}
+.modal[data-state='closed'] {
+  animation: vl-pop-out 0.12s ease-in forwards;
+}
+.modal-overlay[data-state='open'],
+.drawer-overlay[data-state='open'] {
+  animation: vl-fade-in 0.18s ease-out;
+}
+.modal-overlay[data-state='closed'],
+.drawer-overlay[data-state='closed'] {
+  animation: vl-fade-out 0.12s ease-in forwards;
+}
+.custom-select-content[data-state='open'],
+.calculator-popover[data-state='open'],
+.month-popover[data-state='open'],
+.currency-popover[data-state='open'] {
+  animation: vl-menu-in 0.14s var(--ease-out);
+  transform-origin: var(
+    --radix-select-content-transform-origin,
+    var(--radix-popover-content-transform-origin)
+  );
+}
+/* Only the lowest dialog dims and blurs the page; dialogs opened on top of it
+   add a light dim and no extra blur. */
+.modal-overlay {
+  backdrop-filter: blur(4px);
+  background: color-mix(in srgb, #07090a 62%, transparent);
+}
+.modal-overlay ~ .modal-overlay,
+.modal-overlay ~ * .modal-overlay,
+body:has(.modal-overlay) .discard-overlay,
+.modal-overlay ~ .drawer-overlay {
+  backdrop-filter: none;
+  background: color-mix(in srgb, #07090a 28%, transparent);
+}
+/* Modals: a fixed header and footer, the middle scrolls smoothly. */
+.modal {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.modal > form,
+.modal > .modal-scroll {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.modal .modal-body,
+.modal .entries-sheet {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  min-height: 0;
+}
+.modal > form > .modal-body {
+  flex: 1;
+}
+.modal-header,
+.modal-footer,
+.modal-tabs {
+  flex: none;
+}
+.page-content > * {
+  animation: vl-page-in 0.22s var(--ease-out);
+}
+.button,
+.nav-link,
+.nav-account,
+.ov-tabs button,
+.entry-type button,
+.ov-pill,
+.identity-action,
+.ov-quick,
+.tab {
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s ease,
+    filter 0.15s ease;
+}
+.button:active:not(:disabled),
+.ov-pill:active,
+.entry-type button:active {
+  transform: scale(0.98);
+}
+.ledger-table tbody tr,
+.ov-table tbody tr td,
+.ov-upcoming li,
+.preview-row {
+  transition: background-color 0.12s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal[data-state],
+  .modal-overlay[data-state],
+  .drawer-overlay[data-state],
+  .custom-select-content,
+  .page-content > *,
+  .month-popover {
+    animation: none !important;
+  }
+  .button:active:not(:disabled) {
+    transform: none;
+  }
+}
+/* Month picker */
+.month-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.month-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  min-width: 140px;
+  justify-content: center;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.month-trigger:hover,
+.month-trigger[data-state='open'] {
+  background: var(--surface-soft);
+}
+.month-trigger svg {
+  color: var(--muted);
+}
+.topbar-actions .month-trigger svg {
+  display: none;
+}
+.month-popover {
+  z-index: 260;
+  width: 260px;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+}
+.month-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.month-popover-head strong {
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.month-popover-head .button {
+  min-height: 32px;
+  width: 32px;
+  padding: 0;
+}
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.month-grid button {
+  height: 38px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: background-color 0.12s ease;
+}
+.month-grid button:hover {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+.month-grid button.now {
+  box-shadow: inset 0 0 0 1px var(--menu-line);
+}
+.month-grid button.on {
+  background: var(--primary);
+  color: var(--primary-text);
+}
+.month-today {
+  height: 34px;
+  border: 0;
+  border-top: 1px solid var(--menu-line);
+  margin: 2px -10px -10px;
+  border-radius: 0 0 12px 12px;
+  background: transparent;
+  color: var(--received);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+.month-today:hover {
+  background: var(--surface-soft);
+}
+.entries-empty {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 28px 24px;
+}
+.entries-empty strong {
+  font-size: 1rem;
+}
+.entries-empty p {
+  margin: 0;
+  max-width: 52ch;
+}
+input[type='date'],
+input[type='month'] {
+  cursor: pointer;
+}
+
+/* Setup, lock and unlock screens in graphite and lime */
+.auth-story {
+  background: radial-gradient(900px 500px at 90% 0%, #1a1c12 0%, transparent 60%), #0f0f10;
+  color: #ecece7;
+  overflow: hidden;
+}
+.auth-story .brand,
+.auth-mobile-brand .brand,
+.auth-content .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.auth-story .eyebrow {
+  color: #a3a39c;
+  letter-spacing: 0.08em;
+}
+.auth-message h1 {
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.02;
+  color: #f4f4ef;
+}
+.auth-message h1 > span {
+  color: var(--lime);
+}
+.auth-message p {
+  color: #b5b5ae;
+}
+.auth-features {
+  flex-wrap: wrap;
+}
+.auth-features > span {
+  color: #d6d6cf;
+  background: #1a1a1c;
+  border: 1px solid #2a2a2d;
+  border-radius: 999px;
+  padding: 6px 12px;
+}
+.auth-features > span svg {
+  color: var(--lime);
+}
+.auth-footnote {
+  color: #8e8e88;
+}
+.vault-art {
+  display: none;
+}
+.auth-contours {
+  position: absolute;
+  right: -60px;
+  bottom: -40px;
+  width: 520px;
+  height: 380px;
+  fill: none;
+  stroke: var(--lime);
+  stroke-width: 0.8;
+  opacity: 0.22;
+  pointer-events: none;
+}
+.auth-content {
+  background: var(--bg);
+}
+.auth-form-panel h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 2.3rem;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+.auth-glyph {
+  background: var(--received-soft);
+  color: var(--received);
+  border: 0;
+  border-radius: 14px;
+}
+.auth-form-panel > .eyebrow {
+  color: var(--muted);
+}
+.storage-location-preview {
+  background: var(--surface);
+  border-color: var(--border);
+  border-radius: 14px;
+}
+.setup-steps {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 26px;
+}
+.setup-steps-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.setup-steps ol {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setup-steps li {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background-color 0.3s ease;
+}
+.setup-steps li.done {
+  background: color-mix(in srgb, var(--received) 55%, transparent);
+}
+.setup-steps li.current {
+  background: var(--received);
+}
+.onboarding-form {
+  margin-top: 22px;
+}
+.onboarding-privacy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.onboarding-privacy svg {
+  color: var(--received);
+}
+.onboarding-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.onboarding-actions > :first-child {
+  margin-right: auto;
+}
+.onboarding-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.onboarding-kinds button {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.onboarding-kinds button.on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+.onboarding-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.onboarding-accounts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.onboarding-accounts li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+.onboarding-accounts li:last-child {
+  border-bottom: 0;
+}
+.onboarding-accounts li svg {
+  color: var(--received);
+}
+.onboarding-accounts .money {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+}
+.appearance-option {
+  background: var(--surface);
+  border-radius: 14px;
+}
+.appearance-preview {
+  border-radius: 8px;
+  border-color: #e4e3dc;
+  background: #f4f3ee;
+}
+.appearance-preview i {
+  background: #e4e3dc;
+}
+.appearance-preview i:first-child {
+  background: #d4f75c;
+}
+.preview-dark {
+  background: #0f0f10;
+  border-color: #2a2a2d;
+}
+.preview-dark i {
+  background: #232325;
+}
+.preview-dark i:first-child {
+  background: #d4f75c;
+}
+.preview-system {
+  background: linear-gradient(90deg, #f4f3ee 50%, #0f0f10 50%);
+}
+.desktop-drag-area .vault-mark {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+}
+.desktop-drag-area .vault-mark svg {
+  width: 11px;
+  height: 11px;
+}
+@media (max-width: 600px) {
+  .onboarding-pair {
+    grid-template-columns: 1fr;
+  }
+}
+.auth-features {
+  gap: 8px;
+  margin-top: 26px;
+}
+.auth-features > span {
+  gap: 7px;
+  padding: 5px 11px;
+}
+/* Instrument Serif has one weight. A thin stroke in the text colour gives
+   display headings a touch more body without the browser faking bold. */
+.auth-message h1,
+.auth-form-panel h2,
+.ov-greeting,
+.page-header h1,
+.ov-balance-value {
+  letter-spacing: 0.012em;
+  -webkit-text-stroke: 0.012em currentColor;
+  paint-order: stroke fill;
+}
+.ov-balance-value small {
+  -webkit-text-stroke: 0.01em currentColor;
+}
+/* The contour lines behind the setup and unlock screens drift slowly. */
+@keyframes vl-contour-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(-18px, -10px) rotate(-3deg);
+  }
+}
+@keyframes vl-contour-flow {
+  to {
+    stroke-dashoffset: -600;
+  }
+}
+@keyframes vl-ring-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.55;
+  }
+}
+.auth-contours {
+  animation: vl-contour-drift 32s ease-in-out infinite;
+  transform-origin: 70% 60%;
+  will-change: transform;
+}
+.auth-contours path {
+  stroke-dasharray: 220 80;
+  animation: vl-contour-flow 28s linear infinite;
+}
+.auth-contours path:nth-child(2n) {
+  animation-duration: 36s;
+  animation-direction: reverse;
+}
+.auth-contours ellipse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vl-ring-pulse 9s ease-in-out infinite;
+}
+.auth-contours ellipse:last-child {
+  animation-delay: -4.5s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-contours,
+  .auth-contours path,
+  .auth-contours ellipse {
+    animation: none;
+  }
+}
+svg.vault-mark {
+  display: block;
+  flex: none;
+  background: none;
+  border-radius: 0;
+}
+.desktop-drag-area svg.vault-mark {
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}

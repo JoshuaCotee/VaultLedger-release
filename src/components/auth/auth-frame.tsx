@@ -1,53 +1,94 @@
-import { ShieldCheck, LockKeyhole, Fingerprint } from 'lucide-react';
+import { VaultMark } from '../brand/vault-mark';
+import { LockKeyhole, Fingerprint, HardDrive } from 'lucide-react';
+/** The VaultLedger mark: a vault door on a lime tile, with the name beside it. */
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <span className="brand">
-      <span className="brand-symbol">
-        <ShieldCheck size={23} />
-      </span>
+      <VaultMark size={30} />
       {!compact && <span>VaultLedger</span>}
     </span>
   );
 }
-export function AuthFrame({ children }: { children: React.ReactNode }) {
+/** The first-run steps, shown across the setup screens. */
+export const SETUP_STEPS = [
+  'Where to keep it',
+  'Lock it',
+  'About you',
+  'First account',
+  'Make it yours',
+] as const;
+export function SetupSteps({ step }: { step: number }) {
+  return (
+    <div className="setup-steps">
+      <span className="setup-steps-label">
+        Step {step + 1} of {SETUP_STEPS.length} · {SETUP_STEPS[step]}
+      </span>
+      <ol aria-label="Setup progress">
+        {SETUP_STEPS.map((name, i) => (
+          <li
+            key={name}
+            className={i < step ? 'done' : i === step ? 'current' : undefined}
+            aria-current={i === step ? 'step' : undefined}
+          >
+            <span className="sr-only">{name}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+export function AuthFrame({
+  children,
+  step,
+}: {
+  children: React.ReactNode;
+  /** The first-run step this screen is, if it is part of setup. */
+  step?: number;
+}) {
   return (
     <main className="auth-layout">
       <section className="auth-story">
         <Logo />
         <div className="auth-message">
-          <span className="eyebrow">A PRIVATE SPACE FOR YOUR FINANCES</span>
           <h1>
-            Your money.
+            Every account,
             <br />
-            Your records.
+            every person,
             <br />
-            <span>Your control.</span>
+            <span>one calm view.</span>
           </h1>
-          <p>A clear view of every account, with privacy built into every entry.</p>
           <div className="auth-features">
             <span>
-              <LockKeyhole size={17} /> Post-quantum protection
+              <LockKeyhole size={16} /> Encrypted
             </span>
             <span>
-              <Fingerprint size={17} /> PIN or Windows Hello
+              <Fingerprint size={16} /> PIN or Windows Hello
+            </span>
+            <span>
+              <HardDrive size={16} /> Only on this PC
             </span>
           </div>
         </div>
-        <span className="auth-footnote">Built for clarity. Designed for privacy.</span>
-        <div className="vault-art" aria-hidden>
-          <span />
-          <span />
-          <span />
-          <ShieldCheck />
-        </div>
+        <svg className="auth-contours" viewBox="0 0 360 260" aria-hidden="true">
+          <path d="M40 200c40-60 120-40 160-90s90-70 150-40" />
+          <path d="M60 220c40-50 120-30 165-80s85-60 140-35" />
+          <path d="M80 240c40-40 115-25 165-70s80-50 130-30" />
+          <path d="M20 180c40-70 125-50 160-100s95-80 170-50" />
+          <path d="M0 160c40-80 130-60 160-110s100-90 190-60" />
+          <ellipse cx="250" cy="70" rx="40" ry="22" />
+          <ellipse cx="250" cy="70" rx="20" ry="10" />
+        </svg>
       </section>
       <section className="auth-content">
         <div className="auth-mobile-brand">
           <Logo />
         </div>
-        <div className="auth-form-panel">{children}</div>
+        <div className="auth-form-panel">
+          {step !== undefined && <SetupSteps step={step} />}
+          {children}
+        </div>
         <p className="auth-bottom">
-          <LockKeyhole size={14} /> Your financial records are encrypted on your device.
+          <LockKeyhole size={14} /> Encrypted on this device
         </p>
       </section>
     </main>

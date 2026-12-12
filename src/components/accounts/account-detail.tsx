@@ -261,7 +261,7 @@ export function AccountDetail({ id }: { id: string }) {
         open={reconcile}
         onOpenChange={setReconcile}
         title="Reconcile account balance"
-        description="Record an adjustment with its reason. Your existing transactions are preserved."
+        description="Set the real balance. Past entries stay as they are."
       >
         <ReconcileForm account={account} onDone={() => setReconcile(false)} />
       </Modal>

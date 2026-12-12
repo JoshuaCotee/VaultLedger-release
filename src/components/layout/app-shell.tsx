@@ -24,6 +24,7 @@ import { SupportModal, DeveloperButton } from '../support/support-modal';
 import { balance, displayMoney } from '@/lib/ledger/calculate';
 import { handOffSearch } from '@/lib/search-handoff';
 import { TopbarSlot } from './topbar-slot';
+import { VaultMark } from '../brand/vault-mark';
 import { PersonViewProvider } from './person-view';
 import { AccountIcon } from '../accounts/account-card';
 import { belongsTo, people, personOf } from '@/lib/ledger/people';
@@ -35,18 +36,7 @@ const navigation = [
   { href: '/sharing', label: 'Share files', icon: FileLock2 },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
-/** The VaultLedger mark: a vault door on a lime tile. */
-export function VaultMark() {
-  return (
-    <span className="vault-mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" strokeWidth="2.2" strokeLinecap="round">
-        <rect x="4" y="5" width="16" height="14" rx="3" />
-        <circle cx="12" cy="12" r="2.5" />
-        <path d="M12 9.5V7" />
-      </svg>
-    </span>
-  );
-}
+export { VaultMark };
 function initials(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean);
   const text = words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '').slice(0, 2);
@@ -180,7 +170,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const lock = (trigger: React.ReactNode) => (
     <Confirm
       title="Lock your vault?"
-      description="Unlock again with your PIN or Windows Hello."
+      description="You can unlock it again any time."
       actionLabel="Lock vault"
       tone="warning"
       onConfirm={async () => {

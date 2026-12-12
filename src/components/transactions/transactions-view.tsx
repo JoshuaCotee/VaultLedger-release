@@ -48,14 +48,13 @@ export function TransactionsView() {
     <>
       <PageHeader
         title="All entries"
-        description="Everything you received, paid, or still expect to."
         aside={<PersonSwitch />}
         actions={
           <>
             <Button variant="secondary" onClick={() => setCsv(true)}>
               CSV import / export
             </Button>
-            <Button onClick={() => setAdd(true)} disabled={!v.accounts.some((a) => !a.archived)}>
+            <Button onClick={() => setAdd(true)}>
               <Plus size={17} /> New entry
             </Button>
           </>
