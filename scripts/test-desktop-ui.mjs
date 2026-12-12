@@ -432,11 +432,8 @@ try {
   await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await page.getByRole('dialog', { name: 'New entries', exact: true }).waitFor({ state: 'hidden' });
   await page.keyboard.press('Control+k');
-  assert.equal(
-    await page
-      .getByRole('searchbox', { name: 'Search entries', exact: true })
-      .evaluate((input) => input === document.activeElement),
-    true,
+  await page.waitForFunction(
+    () => document.activeElement?.getAttribute('aria-label') === 'Search entries',
   );
   await page.getByRole('searchbox', { name: 'Search entries', exact: true }).fill('First credit');
   await page.getByRole('searchbox', { name: 'Search entries', exact: true }).press('Enter');

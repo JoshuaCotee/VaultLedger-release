@@ -34,8 +34,12 @@ export const steadyFocus = {
   },
   onCloseAutoFocus(event: Event) {
     event.preventDefault();
-    const target = returnFocus.pop();
-    if (target?.isConnected) target.focus({ preventScroll: true });
+    const target = returnFocus.pop(),
+      content = event.currentTarget as HTMLElement | null,
+      active = document.activeElement;
+    // Leave focus alone if the person has already moved it somewhere else.
+    const free = !active || active === document.body || !!content?.contains(active);
+    if (free && target?.isConnected) target.focus({ preventScroll: true });
   },
 };
 export function Drawer({
