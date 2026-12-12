@@ -5994,3 +5994,71 @@ td .badge {
   border-radius: 50%;
   vertical-align: 1px;
 }
+.setup-steps ol {
+  grid-template-columns: repeat(6, 1fr);
+}
+.swatches {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+.swatches button {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #0002;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.swatches button:hover {
+  transform: scale(1.1);
+}
+.swatches button.on {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--text);
+}
+.people-editor {
+  display: grid;
+  gap: 12px;
+}
+.people-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.people-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.people-list li:last-child {
+  border-bottom: 0;
+}
+.people-list strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+.people-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.people-add > :first-child {
+  grid-column: 1 / -1;
+}

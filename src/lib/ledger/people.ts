@@ -22,6 +22,7 @@ export function people(
   const add = (name: string) => {
     if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
   };
+  for (const p of saved) add(p.name);
   for (const a of accounts) {
     add(personOf(a));
     for (const part of (a as Pick<Account, 'openingSplit'>).openingSplit || []) add(part.person);
@@ -147,11 +148,10 @@ export const ME = '__me__';
 export const toOption = (person: string) => (person ? person : ME);
 export const fromOption = (value: string) => (value === ME ? '' : value);
 /**
- * A steady colour for each other person, so their entries stand out in
- * lists. The vault owner has none. Chosen to stay clear of the lime and
- * coral used for credit and debit.
+ * The colours people can have, chosen to stay clear of the lime and coral
+ * used for credit and debit. The vault owner has none.
  */
-const PERSON_COLORS = [
+export const PERSON_COLORS = [
   '#6aa8ff',
   '#b79cff',
   '#4fd1c5',
@@ -161,12 +161,32 @@ const PERSON_COLORS = [
   '#c3a37a',
   '#a3e3a1',
 ];
-export function personColor(person: string) {
-  const name = person.trim().toLowerCase();
-  if (!name) return undefined;
+export type PersonRecord = { name: string; color: string };
+/** People saved in preferences; set by the app shell so every list can read them. */
+let saved: PersonRecord[] = [];
+export function setSavedPeople(list: PersonRecord[] | undefined) {
+  saved = list || [];
+}
+export function savedPeople() {
+  return saved;
+}
+/** The colour a name gets when none was picked: steady for the same name. */
+export function defaultPersonColor(person: string) {
   let hash = 0;
-  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  for (const ch of person.trim().toLowerCase()) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return PERSON_COLORS[hash % PERSON_COLORS.length];
+}
+export function personColor(person: string, list: PersonRecord[] = saved) {
+  const name = person.trim();
+  if (!name) return undefined;
+  return list.find((p) => same(p.name, name))?.color || defaultPersonColor(name);
+}
+/** The first palette colour nobody uses yet, for a new person. */
+export function nextPersonColor(list: PersonRecord[]) {
+  return (
+    PERSON_COLORS.find((c) => !list.some((p) => p.color === c)) ||
+    PERSON_COLORS[list.length % PERSON_COLORS.length]
+  );
 }
 /** Row props that tint an entry by whose money it is. */
 export function personRow(person: string) {

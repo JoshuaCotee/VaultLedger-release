@@ -5,7 +5,9 @@ import { ArrowLeft, ArrowRight, Check, Sun, Moon, Monitor, Plus } from 'lucide-r
 import { useVault } from './context';
 import { AuthFrame } from '../auth/auth-frame';
 import { Button } from '../ui/button';
-import { Field, Input, Spinner } from '../ui/controls';
+import { Field, Input, Select, Spinner } from '../ui/controls';
+import { PeopleEditor } from '../people/people-editor';
+import { fromOption, ME, personColor, toOption, type PersonRecord } from '@/lib/ledger/people';
 import { CurrencySelect } from '../ui/currency-select';
 import { AmountInput } from '../ui/amount-input';
 import { currencyInfo } from '@/lib/ledger/currencies';
@@ -33,6 +35,7 @@ export function Onboarding() {
     [kind, setKind] = useState<ProviderType>('bank'),
     [opening, setOpening] = useState(''),
     [whose, setWhose] = useState(''),
+    [peopleList, setPeopleList] = useState<PersonRecord[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const added = v.accounts;
@@ -68,7 +71,13 @@ export function Onboarding() {
     setBusy(true);
     setError('');
     try {
-      await v.savePreferences({ version: 1, name: name.trim(), currency, appearance });
+      await v.savePreferences({
+        version: 1,
+        name: name.trim(),
+        currency,
+        appearance,
+        ...(peopleList.length ? { people: peopleList } : {}),
+      });
       setTheme(appearance);
     } catch {
       setError('Unable to save your preferences. Please try again.');
@@ -82,11 +91,12 @@ export function Onboarding() {
       if (!name.trim()) return setError('Add your name, or a nickname.');
       if (!currency) return setError('Choose your currency.');
       setStep(1);
-    } else if (step === 1) setStep(2);
+    } else if (step < 3) setStep(step + 1);
     else void finish();
   }
   const titles = [
     ['About you', 'Your name and main currency.'],
+    ['People', 'Anyone else whose money you keep? Give each a colour.'],
     ['Your accounts', 'Add one now, or skip and add later.'],
     ['Pick a look', 'Change it any time in Settings.'],
   ] as const;
@@ -98,10 +108,13 @@ export function Onboarding() {
         className="form-stack onboarding-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (step === 1 && accountName.trim()) void addAccount();
+          if (step === 2 && accountName.trim()) void addAccount();
           else next();
         }}
       >
+        {step === 1 && (
+          <PeopleEditor people={peopleList} onChange={setPeopleList} disabled={busy} />
+        )}
         {step === 0 && (
           <>
             <Field label="What should we call you?">
@@ -123,7 +136,7 @@ export function Onboarding() {
             </Field>
           </>
         )}
-        {step === 1 && (
+        {step === 2 && (
           <>
             {added.length > 0 && (
               <ul className="onboarding-accounts" aria-label="Accounts added">
@@ -131,7 +144,16 @@ export function Onboarding() {
                   <li key={a.id}>
                     <Check size={15} />
                     <strong>{a.name}</strong>
-                    {a.person && <span className="person-chip">{a.person}</span>}
+                    {a.person && (
+                      <span
+                        className="person-chip has-person"
+                        style={
+                          { '--person': personColor(a.person, peopleList) } as React.CSSProperties
+                        }
+                      >
+                        {a.person}
+                      </span>
+                    )}
                     <span className="money">{displayMoney(a.openingBalance, a.currency)}</span>
                   </li>
                 ))}
@@ -170,14 +192,22 @@ export function Onboarding() {
                   allowNegative
                 />
               </Field>
-              <Field label="Whose money is it?" hint="Blank means yours.">
-                <Input
-                  value={whose}
-                  onChange={(e) => setWhose(e.target.value)}
-                  placeholder={name.trim() || 'You'}
-                  maxLength={60}
-                />
-              </Field>
+              {peopleList.length > 0 && (
+                <Field label="Whose money is it?">
+                  <Select
+                    aria-label="Whose money is it?"
+                    value={toOption(whose)}
+                    onChange={(e) => setWhose(fromOption(e.target.value))}
+                  >
+                    <option value={ME}>{name.trim() ? `${name.trim()} (you)` : 'You'}</option>
+                    {peopleList.map((p) => (
+                      <option key={p.name} value={p.name}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
             </div>
             <Button
               type="button"
@@ -190,7 +220,7 @@ export function Onboarding() {
             </Button>
           </>
         )}
-        {step === 2 && (
+        {step === 3 && (
           <>
             <div className="appearance-options">
               {(
@@ -256,8 +286,13 @@ export function Onboarding() {
           ) : (
             <span />
           )}
-          {step === 1 && !added.length ? (
+          {step === 1 && !peopleList.length ? (
             <Button type="button" variant="ghost" disabled={busy} onClick={() => setStep(2)}>
+              Just me
+            </Button>
+          ) : null}
+          {step === 2 && !added.length ? (
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => setStep(3)}>
               Skip for now
             </Button>
           ) : null}
@@ -266,9 +301,9 @@ export function Onboarding() {
             disabled={busy || (step === 0 && !name.trim())}
             onClick={() => next()}
           >
-            {busy && step !== 1 ? <Spinner /> : null}
-            {step === 2 ? 'Open my workspace' : 'Continue'}
-            {!(busy && step !== 1) && <ArrowRight size={16} />}
+            {busy && step === 3 ? <Spinner /> : null}
+            {step === 3 ? 'Open my workspace' : 'Continue'}
+            {!(busy && step === 3) && <ArrowRight size={16} />}
           </Button>
         </footer>
       </form>

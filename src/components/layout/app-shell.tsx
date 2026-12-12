@@ -27,7 +27,7 @@ import { TopbarSlot } from './topbar-slot';
 import { VaultMark } from '../brand/vault-mark';
 import { PersonViewProvider } from './person-view';
 import { AccountIcon } from '../accounts/account-card';
-import { belongsTo, people, personColor, personOf } from '@/lib/ledger/people';
+import { belongsTo, people, personColor, personOf, setSavedPeople } from '@/lib/ledger/people';
 const navigation = [
   { href: '/', label: 'Overview', icon: LayoutGrid },
   { href: '/transactions', label: 'All entries', icon: AlignLeft },
@@ -100,6 +100,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.scrollTo({ top: 0 });
   }, [path]);
   const active = navigation.find((n) => (n.href === '/' ? path === '/' : path.startsWith(n.href)));
+  // Saved people and their colours, read by every list below.
+  setSavedPeople(vault.preferences?.people);
   const accounts = vault.accounts.filter((a) => !a.archived);
   const name = vault.preferences?.name.trim() || '';
   const toggleTheme = () => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');

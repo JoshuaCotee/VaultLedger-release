@@ -14,8 +14,9 @@ export const SETUP_STEPS = [
   'Where to keep it',
   'Lock it',
   'About you',
-  'First account',
-  'Make it yours',
+  'People',
+  'Accounts',
+  'Look',
 ] as const;
 export function SetupSteps({ step }: { step: number }) {
   return (

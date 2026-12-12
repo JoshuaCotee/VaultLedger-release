@@ -96,20 +96,60 @@ try {
   await page.getByLabel('What should we call you?', { exact: true }).fill('Alex');
   await currency('Default currency', 'KWD');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('heading', { name: 'People', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Just me', exact: true }).waitFor();
+  await page.getByLabel("Person's name", { exact: true }).fill('Sara');
+  await page
+    .getByRole('radiogroup', { name: 'Colour for the new person', exact: true })
+    .getByRole('radio', { name: '#ff8fc7', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Add person', exact: true }).click();
+  await page.getByRole('list', { name: 'People', exact: true }).getByText('Sara').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Just me', exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('heading', { name: 'Your accounts', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Skip for now', exact: true }).click();
+  await page.getByLabel('Account name', { exact: true }).fill('Sara cash');
+  await page.locator('input[name="opening"]').fill('600');
+  await page.getByRole('combobox', { name: 'Whose money is it?', exact: true }).click();
+  await page.getByRole('option', { name: 'Sara', exact: true }).click();
+  await page.getByRole('button', { name: 'Add this account', exact: true }).click();
+  await page
+    .getByRole('list', { name: 'Accounts added', exact: true })
+    .getByText('Sara cash')
+    .waitFor();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await page.getByRole('button', { name: 'Open my workspace', exact: true }).click();
   await page.getByRole('heading', { name: /^Good (morning|afternoon|evening)/ }).waitFor();
+  {
+    const store = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('vaultledger.disposable-fixture')),
+    );
+    assert.equal(
+      store.payload.records.accounts.length,
+      1,
+      'Setup adds only the accounts the person entered',
+    );
+  }
+  await nav('Settings');
   assert.equal(
-    await page.evaluate(
-      () =>
-        JSON.parse(localStorage.getItem('vaultledger.disposable-fixture')).payload.records.accounts
-          .length,
-    ),
-    0,
-    'New public vaults have no preset accounts',
+    await page
+      .getByRole('radiogroup', { name: 'Colour for Sara', exact: true })
+      .getByRole('radio', { name: '#ff8fc7', exact: true })
+      .getAttribute('aria-checked'),
+    'true',
+    'The colour picked during setup is kept',
   );
+  await nav('Accounts');
+  await page.locator('.account-card').getByText('Sara cash').waitFor();
+  await page
+    .locator('.account-card')
+    .getByRole('link', { name: 'Open account ledger', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm', exact: true }).click();
+  await page.getByRole('heading', { name: 'Accounts', exact: true }).waitFor();
+  await nav('Overview');
   await page.getByRole('button', { name: 'Add an account', exact: true }).click();
   await page.getByRole('dialog', { name: 'New account', exact: true }).waitFor();
   await page.keyboard.press('Escape');

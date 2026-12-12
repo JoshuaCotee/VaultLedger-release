@@ -167,3 +167,20 @@ test('payments made for someone count as their spending, not against their balan
   assert.equal(balance(sara.account, sara.transactions), '-1000');
   assert.equal(paidForPerson(tx, [bank], '', '2026-12-01', '2026-12-31').length, 0);
 });
+test('saved people keep their picked colour; older preferences still load', async () => {
+  const { workspacePreferencesSchema } = await import('../src/lib/vault/preferences-model');
+  const base = { version: 1, name: 'Alex', currency: 'USD', appearance: 'dark' } as const;
+  assert.ok(workspacePreferencesSchema.safeParse(base).success);
+  const withPeople = { ...base, people: [{ name: 'Sara', color: '#ffc857' }] };
+  assert.ok(workspacePreferencesSchema.safeParse(withPeople).success);
+  assert.ok(
+    !workspacePreferencesSchema.safeParse({ ...base, people: [{ name: 'Sara', color: 'red' }] })
+      .success,
+  );
+  const { personColor, defaultPersonColor, nextPersonColor, PERSON_COLORS } =
+    await import('../src/lib/ledger/people');
+  assert.equal(personColor('sara', withPeople.people), '#ffc857');
+  assert.equal(personColor('Ali', withPeople.people), defaultPersonColor('Ali'));
+  assert.equal(personColor('', withPeople.people), undefined);
+  assert.equal(nextPersonColor([{ name: 'A', color: PERSON_COLORS[0] }]), PERSON_COLORS[1]);
+});

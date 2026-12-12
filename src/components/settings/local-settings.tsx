@@ -12,6 +12,7 @@ import { Button } from '../ui/button';
 import { Checkbox, Field, Input, Modal, Select, Spinner } from '../ui/controls';
 import { CurrencySelect } from '../ui/currency-select';
 import { SupportButton, DeveloperButton } from '../support/support-modal';
+import { PeopleEditor } from '../people/people-editor';
 export function LocalSettings() {
   const v = useVault(),
     { theme, setTheme } = useTheme();
@@ -50,6 +51,7 @@ export function LocalSettings() {
               setBusy(true);
               try {
                 await v.savePreferences({
+                  ...v.preferences!,
                   version: 1,
                   name,
                   currency: currency as NonNullable<typeof v.preferences>['currency'],
@@ -87,6 +89,27 @@ export function LocalSettings() {
               <Button disabled={busy || v.working}>{busy && <Spinner />}Save preferences</Button>
             </footer>
           </form>
+        </section>
+        <section className="card" aria-labelledby="people-heading">
+          <header className="card-header">
+            <div>
+              <h2 id="people-heading">People</h2>
+              <p className="muted">Whose money you keep. Their entries show in their colour.</p>
+            </div>
+          </header>
+          <div className="settings-body">
+            <PeopleEditor
+              people={v.preferences?.people || []}
+              disabled={v.working}
+              onChange={async (people) => {
+                try {
+                  await v.savePreferences({ ...v.preferences!, people });
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : 'Unable to save.');
+                }
+              }}
+            />
+          </div>
         </section>
         <section className="card">
           <header className="card-header">
