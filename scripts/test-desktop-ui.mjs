@@ -341,6 +341,26 @@ try {
   await page.getByRole('heading', { level: 1, name: 'Everyday wallet', exact: true }).waitFor();
   await sidebar.getByRole('link', { name: 'VaultLedger', exact: true }).click();
   await page.getByRole('heading', { level: 1, name: /^Good/ }).waitFor();
+  {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.evaluate(() => window.scrollTo(0, 120));
+    const where = () =>
+      page.evaluate(() => [
+        Math.round(scrollY),
+        Math.round(document.querySelector('.workspace').getBoundingClientRect().top),
+      ]);
+    const before = await where();
+    await page.getByRole('button', { name: 'New entry', exact: true }).dispatchEvent('click');
+    await page.getByRole('dialog', { name: 'New entries', exact: true }).waitFor();
+    await page.waitForTimeout(250);
+    assert.deepEqual(await where(), before, 'Opening a dialog does not move the page');
+    await page.keyboard.press('Escape');
+    await page
+      .getByRole('dialog', { name: 'New entries', exact: true })
+      .waitFor({ state: 'hidden' });
+    assert.deepEqual(await where(), before, 'Closing a dialog does not move the page');
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
   await sidebar.getByRole('button', { name: 'Lock vault', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   assert.equal(

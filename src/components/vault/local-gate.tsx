@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Fingerprint, KeyRound, LockKeyhole, ArrowRight, FolderOpen } from 'lucide-react';
+import { Fingerprint, KeyRound, ArrowRight, FolderOpen } from 'lucide-react';
 import { native } from '@/lib/desktop/native';
 import { importKey, unbase64 } from '@/lib/encryption/crypto';
 import { enableLockAudio } from '@/hooks/use-vault-lock';
 import { AuthFrame } from '../auth/auth-frame';
+import { VaultMark } from '../brand/vault-mark';
 import { Button } from '../ui/button';
 import { Field, Input, Select, Spinner } from '../ui/controls';
 export type LocalStatus = { owner: string | null; method: 'hello' | 'pin' | null; exists: boolean };
@@ -68,9 +69,7 @@ export function LocalGate({
   }
   return (
     <AuthFrame step={status.exists ? undefined : 1}>
-      <span className="auth-glyph">
-        <LockKeyhole size={26} />
-      </span>
+      <VaultMark size={48} />
       <h2>{status.exists ? 'Welcome back.' : 'Create your private vault.'}</h2>
       <p className="muted">
         {status.exists ? 'Use your PIN or Windows Hello.' : 'Pick how you unlock it.'}

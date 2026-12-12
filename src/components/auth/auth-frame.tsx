@@ -1,5 +1,5 @@
 import { VaultMark } from '../brand/vault-mark';
-import { LockKeyhole, Fingerprint, HardDrive } from 'lucide-react';
+import { LockKeyhole, Fingerprint, ShieldCheck } from 'lucide-react';
 /** The VaultLedger mark: a vault door on a lime tile, with the name beside it. */
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
@@ -57,15 +57,13 @@ export function AuthFrame({
             <br />
             <span>one calm view.</span>
           </h1>
+          <p className="auth-pq">ML-KEM-1024 and AES-256, only on this PC.</p>
           <div className="auth-features">
             <span>
-              <LockKeyhole size={16} /> Encrypted
+              <ShieldCheck size={16} /> Post-quantum encrypted
             </span>
             <span>
               <Fingerprint size={16} /> PIN or Windows Hello
-            </span>
-            <span>
-              <HardDrive size={16} /> Only on this PC
             </span>
           </div>
         </div>

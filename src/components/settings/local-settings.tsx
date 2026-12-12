@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
-import { Download, Fingerprint, History, KeyRound, Volume2 } from 'lucide-react';
+import { Download, Fingerprint, History, KeyRound, ShieldCheck, Volume2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { native, type StorageLocationInfo } from '@/lib/desktop/native';
 import { appVersion } from '@/lib/app-version';
@@ -140,8 +140,11 @@ export function LocalSettings() {
           <div className="management-row">
             <div>
               <strong>Post-quantum protection</strong>
-              <p className="muted">ML-KEM-1024 + AES-256-GCM. Unique vault keys.</p>
+              <p className="muted">Vault keys use ML-KEM-1024 with AES-256-GCM.</p>
             </div>
+            <span className="pq-badge">
+              <ShieldCheck size={15} /> Protected
+            </span>
           </div>
         </section>
         <section className="card">

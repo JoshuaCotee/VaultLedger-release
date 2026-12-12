@@ -176,3 +176,7 @@ body {
 .auth-content {
   min-height: calc(100svh - 40px);
 }
+/* The scroll lock used by dialogs resets body padding; keep the title bar gap. */
+html body[data-scroll-locked] {
+  padding-top: 40px !important;
+}

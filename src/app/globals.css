@@ -5811,3 +5811,87 @@ svg.vault-mark {
   height: 18px;
   pointer-events: none;
 }
+/* One serif display treatment everywhere: no outline, the same light tracking. */
+.auth-message h1,
+.auth-form-panel h2,
+.ov-greeting,
+.page-header h1,
+.ov-balance-value,
+.ov-balance-value small {
+  -webkit-text-stroke: 0;
+  letter-spacing: 0.005em;
+  text-rendering: geometricPrecision;
+}
+.auth-form-panel > svg.vault-mark {
+  margin-bottom: 22px;
+}
+.auth-form-panel h2 {
+  margin: 0;
+}
+.auth-form-panel h2 + .muted {
+  margin-top: 8px;
+}
+.auth-form-panel .form-stack {
+  margin-top: 26px;
+}
+.auth-glyph {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  margin-bottom: 22px;
+}
+.auth-pq {
+  margin: 22px 0 0;
+  font-size: 0.875rem;
+  color: #a3a39c;
+}
+.pq-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--received-soft);
+  color: var(--received);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dark .pq-badge {
+  color: #ddf98a;
+}
+/* Interface text is not selectable; things people copy still are. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input,
+textarea,
+[contenteditable='true'],
+.money,
+.ov-num,
+.ov-what,
+.transaction-description,
+.detail-row strong,
+.donation-address,
+code,
+.error,
+.selectable,
+.recovery-key {
+  -webkit-user-select: text;
+  user-select: text;
+}
+img,
+svg {
+  -webkit-user-drag: none;
+}
+.auth-pq + .auth-features {
+  margin-top: 16px;
+}
+.auth-form-panel > svg.vault-mark {
+  width: 48px;
+  height: 48px;
+}

@@ -13,6 +13,31 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
 }
 export { Select } from './select';
 export { Checkbox } from './checkbox';
+/**
+ * Focus handling for dialogs that never scrolls the page: the first field
+ * inside the dialog (or the dialog itself) gets focus on open, and whatever
+ * had focus before gets it back on close, both with preventScroll.
+ */
+const returnFocus: (HTMLElement | null)[] = [];
+export const steadyFocus = {
+  onOpenAutoFocus(event: Event) {
+    event.preventDefault();
+    returnFocus.push(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    const content = event.currentTarget as HTMLElement | null;
+    const target =
+      content?.querySelector<HTMLElement>(
+        '[autofocus], .modal-body input:not([disabled]):not([type=hidden]), .entries-sheet input:not([disabled]), .modal-body textarea, .modal-body select',
+      ) ||
+      content?.querySelector<HTMLElement>('button:not([disabled]), [href], input, [tabindex]') ||
+      content;
+    target?.focus({ preventScroll: true });
+  },
+  onCloseAutoFocus(event: Event) {
+    event.preventDefault();
+    const target = returnFocus.pop();
+    if (target?.isConnected) target.focus({ preventScroll: true });
+  },
+};
 export function Drawer({
   open,
   onOpenChange,
@@ -28,7 +53,7 @@ export function Drawer({
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="drawer-overlay" />
-        <DialogPrimitive.Content className="navigation-drawer">
+        <DialogPrimitive.Content className="navigation-drawer" {...steadyFocus}>
           <header className="drawer-header">
             <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
             <DialogPrimitive.Description className="sr-only">
@@ -104,7 +129,7 @@ export function Modal({
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="modal-overlay" />
-          <DialogPrimitive.Content className={cn('modal', wide && 'modal-wide')}>
+          <DialogPrimitive.Content className={cn('modal', wide && 'modal-wide')} {...steadyFocus}>
             <header className="modal-header">
               <div>
                 <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
@@ -125,7 +150,7 @@ export function Modal({
       <Alert.Root open={discard} onOpenChange={setDiscard}>
         <Alert.Portal>
           <Alert.Overlay className="modal-overlay discard-overlay" />
-          <Alert.Content className="modal discard-modal">
+          <Alert.Content className="modal discard-modal" {...steadyFocus}>
             <header className="modal-header">
               <Alert.Title>Discard unsaved changes?</Alert.Title>
             </header>
@@ -188,7 +213,7 @@ export function Confirm({
       <Alert.Trigger asChild>{children}</Alert.Trigger>
       <Alert.Portal>
         <Alert.Overlay className="modal-overlay" />
-        <Alert.Content className="modal" aria-describedby={id}>
+        <Alert.Content className="modal" aria-describedby={id} {...steadyFocus}>
           <header className="modal-header">
             <Alert.Title>{title}</Alert.Title>
           </header>
