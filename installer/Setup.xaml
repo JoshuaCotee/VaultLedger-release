@@ -60,9 +60,8 @@
           <Viewbox Width="52" Height="52" VerticalAlignment="Center" Margin="0,0,16,0">
             <Canvas Width="960" Height="960">
               <Rectangle Width="960" Height="960" RadiusX="224" RadiusY="224" Fill="#D4F75C"/>
-              <Ellipse Canvas.Left="180" Canvas.Top="180" Width="600" Height="600" Fill="#0B0B0C"/>
-              <Ellipse Canvas.Left="244" Canvas.Top="244" Width="472" Height="472" Stroke="#D4F75C" StrokeThickness="20"/>
-              <Path Data="M340,360 L440,360 A40,40 0 0 0 520,360 L620,360 L508,620 L452,620 Z" Fill="#D4F75C"/>
+              <Path Data="M332,438 L332,358 A148,148 0 0 1 628,358 L628,438" Stroke="#0B0B0C" StrokeThickness="60" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+              <Path Data="M230,424 Q224,404 244,404 L418,404 L480,564 L542,404 L716,404 Q736,404 730,424 L540,788 Q530,808 508,808 L452,808 Q430,808 420,788 Z" Fill="#0B0B0C"/>
             </Canvas>
           </Viewbox>
           <TextBlock Text="VaultLedger" FontSize="43" FontWeight="SemiBold" LineHeight="60" LineStackingStrategy="BlockLineHeight"/>
