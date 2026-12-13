@@ -133,7 +133,7 @@ impl Location {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, target_os = "macos")))]
 mod tests {
     use super::*;
     use crate::post_quantum;
@@ -153,7 +153,7 @@ mod tests {
                 owner.clone(),
                 Zeroizing::new(material.to_vec()),
                 serde_json::json!({"owner":owner,"test":"encrypted-folder-test"}),
-                Some("654321".into()),
+                crate::local_vault::Enrollment::Pin("654321".into()),
             )
             .unwrap();
         drop(vault);

@@ -4,7 +4,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve, join, dirname, basename, extname, sep } from 'node:path';
 import { build } from 'vite';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
+const mac = process.platform === 'darwin';
 const output = await mkdtemp(join(tmpdir(), 'vaultledger-ui-'));
 let browser, server, page;
 const errors = [];
@@ -32,7 +33,9 @@ try {
     }
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
-  browser = await chromium.launch({ channel: 'msedge', headless: true });
+  browser = mac
+    ? await webkit.launch({ headless: true })
+    : await chromium.launch({ channel: 'msedge', headless: true });
   page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
@@ -46,6 +49,39 @@ try {
   page.setDefaultTimeout(10000);
   page.on('pageerror', (e) => errors.push(e.message));
   await page.clock.install({ time: new Date('2026-12-03T12:00:00Z') });
+  const pinInput = (label) => page.getByLabel(label, { exact: true });
+  const pinToggle = (label, visible = false) =>
+    page.getByRole('button', { name: `${visible ? 'Hide' : 'Show'} ${label}`, exact: true });
+  const checkPinToggle = async (label) => {
+    const input = pinInput(label);
+    const value = await input.inputValue();
+    assert.equal(await input.getAttribute('type'), 'password');
+    await pinToggle(label).click();
+    assert.equal(await input.getAttribute('type'), 'text');
+    assert.equal(await input.inputValue(), value);
+    await pinToggle(label, true).press('Space');
+    assert.equal(await input.getAttribute('type'), 'password');
+    assert.equal(await input.inputValue(), value);
+  };
+  const prompts = () => page.evaluate(() => Number(localStorage.getItem('fixture.prompts') || '0'));
+  const cancelNextUnlock = async () => {
+    await page.evaluate(() => {
+      localStorage.setItem('fixture.cancel', '1');
+      localStorage.setItem('fixture.prompts', '0');
+    });
+    await page.reload();
+    await page.waitForFunction(() => localStorage.getItem('fixture.prompts') === '1');
+    await page.evaluate(() => {
+      localStorage.removeItem('fixture.cancel');
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+    });
+    assert.equal(
+      await prompts(),
+      1,
+      'Returning from the biometric sheet must not open another one',
+    );
+  };
   const unlock = async (pin = '654321') => {
     await page.getByLabel('Vault PIN', { exact: true }).fill(pin);
     await page.getByRole('button', { name: 'Unlock vault', exact: true }).click();
@@ -70,15 +106,22 @@ try {
   assert.equal(
     await page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 1),
     false,
-    'First launch fits below the integrated title bar',
+    'First launch fits the window',
   );
-  await page.getByRole('button', { name: 'Maximize window', exact: true }).click();
-  await page.getByRole('button', { name: 'Restore window', exact: true }).click();
-  await page.getByRole('button', { name: 'Maximize window', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Minimize window', exact: true }).click();
-  await page.waitForFunction(
-    () => localStorage.getItem('fixture.window-action') === 'plugin:window|minimize',
-  );
+  if (mac) {
+    assert.equal(await page.locator('.desktop-titlebar').count(), 0);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).paddingTop), '0px');
+    await page.getByRole('button', { name: 'Use default folder', exact: true }).waitFor();
+    assert.doesNotMatch(await page.locator('body').innerText(), /Windows/);
+  } else {
+    await page.getByRole('button', { name: 'Maximize window', exact: true }).click();
+    await page.getByRole('button', { name: 'Restore window', exact: true }).click();
+    await page.getByRole('button', { name: 'Maximize window', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Minimize window', exact: true }).click();
+    await page.waitForFunction(
+      () => localStorage.getItem('fixture.window-action') === 'plugin:window|minimize',
+    );
+  }
   await page.getByRole('button', { name: 'Choose a drive or folder', exact: true }).click();
   await page.getByRole('heading', { name: 'Create your private vault.', exact: true }).waitFor();
   assert.equal(
@@ -87,6 +130,12 @@ try {
   );
   await page.getByLabel('Vault PIN', { exact: true }).fill('654321');
   await page.getByLabel('Confirm PIN', { exact: true }).fill('654321');
+  await checkPinToggle('Vault PIN');
+  await pinToggle('Confirm PIN').click();
+  assert.equal(await pinInput('Vault PIN').getAttribute('type'), 'password');
+  assert.equal(await pinInput('Confirm PIN').getAttribute('type'), 'text');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await pinToggle('Confirm PIN').waitFor();
   await page.getByRole('button', { name: 'Save key and continue', exact: true }).click();
   assert.equal(await page.getByLabel('What should we call you?', { exact: true }).inputValue(), '');
   assert.match(
@@ -431,7 +480,7 @@ try {
   );
   await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await page.getByRole('dialog', { name: 'New entries', exact: true }).waitFor({ state: 'hidden' });
-  await page.keyboard.press('Control+k');
+  await page.keyboard.press(mac ? 'Meta+k' : 'Control+k');
   await page.waitForFunction(
     () => document.activeElement?.getAttribute('aria-label') === 'Search entries',
   );
@@ -536,9 +585,32 @@ try {
   await page.getByRole('checkbox', { name: 'Lock warning sound', exact: true }).uncheck();
   assert.equal(await page.evaluate(() => localStorage.getItem('vaultledger.lockSound')), 'off');
   await page.getByRole('button', { name: 'Preview sound', exact: true }).click();
+  await page.getByRole('button', { name: 'Save backup', exact: true }).click();
+  const backupDialog = page.getByRole('dialog', { name: 'Save encrypted backup' });
+  const exportWith = async (pin, confirmation) => {
+    await backupDialog.getByLabel('Backup PIN', { exact: true }).fill(pin);
+    await backupDialog.getByLabel('Confirm backup PIN', { exact: true }).fill(confirmation);
+    await pinToggle('Backup PIN').click();
+    assert.equal(await pinInput('Confirm backup PIN').getAttribute('type'), 'password');
+    await backupDialog.getByRole('button', { name: 'Save encrypted backup' }).click();
+  };
+  for (const [pin, confirmation] of [
+    ['123', '123'],
+    ['0042', '0043'],
+  ]) {
+    await exportWith(pin, confirmation);
+    await pinToggle('Backup PIN').waitFor();
+    await backupDialog.getByRole('alert').filter({ hasText: '4–12' }).waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('fixture.exported')), null);
+  }
+  await exportWith('0042', '0042');
+  await backupDialog.waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => localStorage.getItem('fixture.exported')), '1');
   await page.getByRole('button', { name: 'Change', exact: true }).click();
   await page.getByLabel('Current PIN', { exact: true }).fill('111111');
+  await checkPinToggle('Current PIN');
   await page.getByLabel('New PIN', { exact: true }).fill('765432');
+  await checkPinToggle('New PIN');
   await page.getByLabel('Confirm PIN', { exact: true }).fill('765432');
   await page.getByRole('button', { name: 'Save unlock method', exact: true }).click();
   await page.getByRole('alert').filter({ hasText: 'Incorrect PIN' }).waitFor();
@@ -611,7 +683,7 @@ try {
   const box = await drawer.boundingBox();
   assert.ok(Math.abs(box.x) < 0.1);
   assert.ok(box.height >= 819);
-  assert.ok(Math.abs(box.y - 40) < 0.1);
+  assert.ok(Math.abs(box.y - (mac ? 0 : 40)) < 0.1);
   assert.ok(box.width < 430);
   await page.screenshot({ path: resolve('artifacts/local-vault-drawer.png') });
   await drawer.getByRole('button', { name: 'Buy me a coffee', exact: true }).click();
@@ -657,9 +729,100 @@ try {
   assert.deepEqual(counts, [0, 0]);
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
-  await page.evaluate(() => localStorage.setItem('fixture.hello', '1'));
-  await page.reload();
-  await page.getByRole('button', { name: 'Unlock with Windows Hello', exact: true }).waitFor();
+  if (mac) {
+    const pinOnly = await page.evaluate(() =>
+      localStorage.getItem('vaultledger.disposable-fixture'),
+    );
+    await page.evaluate(() => localStorage.setItem('fixture.biometry', 'Touch ID'));
+    await page.reload();
+    await page.getByRole('button', { name: 'Set up Touch ID' }).click();
+    const upgrade = page.getByRole('button', { name: 'Enable Touch ID and unlock' });
+    await pinInput('Vault PIN').fill('0000');
+    await upgrade.click();
+    await page.getByRole('alert').filter({ hasText: 'Incorrect PIN' }).waitFor();
+    await page.evaluate(() => localStorage.setItem('fixture.cancel', '1'));
+    await pinInput('Vault PIN').fill('765432');
+    await upgrade.click();
+    await page.getByRole('alert').filter({ hasText: 'cancelled' }).waitFor();
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem('vaultledger.disposable-fixture')),
+      pinOnly,
+    );
+    assert.equal(await page.getByRole('navigation').count(), 0);
+    await page.evaluate(() => localStorage.removeItem('fixture.cancel'));
+    await pinInput('Vault PIN').fill('765432');
+    await upgrade.click();
+    await page.getByRole('heading', { name: 'Accounts', exact: true }).waitFor();
+    // A fresh launch automatically asks for biometrics without clicking anything.
+    await page.reload();
+    await page.getByRole('heading', { name: 'Accounts', exact: true }).waitFor();
+    assert.equal(await prompts(), 1);
+    await page.getByRole('button', { name: 'Lock vault', exact: true }).click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Lock vault', exact: true })
+      .click();
+    await pinInput('Fallback PIN').waitFor();
+    await page.clock.fastForward(1000);
+    assert.equal(await prompts(), 1, 'Manual lock must stay locked');
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+    });
+    await page.getByRole('heading', { name: 'Accounts', exact: true }).waitFor();
+    assert.equal(await prompts(), 2, 'Returning to a locked window prompts once');
+    // On the next lock, entering a PIN takes precedence over an automatic prompt.
+    await page.getByRole('button', { name: 'Lock vault', exact: true }).click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Lock vault', exact: true })
+      .click();
+    await pinInput('Fallback PIN').fill('765432');
+    await pinToggle('Fallback PIN').click();
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+    });
+    await pinToggle('Fallback PIN').waitFor();
+    assert.equal(await prompts(), 2, 'Resuming PIN entry must not trigger biometrics');
+    assert.equal(await pinInput('Fallback PIN').inputValue(), '765432');
+    await pinInput('Fallback PIN').press('Enter');
+    await page.getByRole('heading', { name: 'Accounts', exact: true }).waitFor();
+    await cancelNextUnlock();
+    await pinInput('Fallback PIN').fill('765432');
+    await checkPinToggle('Fallback PIN');
+    await page.getByRole('button', { name: 'Unlock vault' }).click();
+    await page.getByRole('heading', { name: 'Accounts', exact: true }).waitFor();
+    // Restore the disposable PIN fixture to check the opt-out path independently.
+    await page.evaluate((snapshot) => {
+      localStorage.setItem('vaultledger.disposable-fixture', snapshot);
+      localStorage.removeItem('vaultledger.biometricOfferSeen');
+    }, pinOnly);
+    await page.reload();
+    await page.getByRole('button', { name: 'Keep using my PIN' }).click();
+    await pinInput('Vault PIN').waitFor();
+    await page.reload();
+    await unlock('765432');
+    await page.getByRole('heading', { name: 'Accounts', exact: true }).waitFor();
+    await nav('Settings');
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Unlock with' }).click();
+    await page.getByRole('option', { name: 'Touch ID' }).click();
+    await page.getByLabel('Current PIN', { exact: true }).fill('765432');
+    assert.equal(await page.getByLabel('New PIN', { exact: true }).count(), 0);
+    await page.getByRole('button', { name: 'Save unlock method' }).click();
+    await page.getByRole('dialog', { name: 'Device unlock' }).waitFor({ state: 'hidden' });
+    await cancelNextUnlock();
+  } else {
+    await page.evaluate(() => localStorage.setItem('fixture.hello', '1'));
+    await page.reload();
+  }
+  await page
+    .getByRole('button', {
+      name: mac ? 'Try Touch ID again' : 'Unlock with Windows Hello',
+      exact: true,
+    })
+    .waitFor();
   for (const viewport of [
     { width: 1280, height: 900 },
     { width: 1920, height: 1080 },
@@ -675,20 +838,115 @@ try {
     }));
     assert.ok(
       metrics.height <= metrics.viewportHeight + 1,
-      `Windows Hello has no unnecessary vertical scrolling at ${viewport.width}x${viewport.height}: ${JSON.stringify(metrics)}`,
+      `Unlock fits at ${viewport.width}x${viewport.height}: ${JSON.stringify(metrics)}`,
     );
-    assert.ok(
-      metrics.width <= metrics.viewportWidth + 1,
-      'Windows Hello has no horizontal overflow',
-    );
+    assert.ok(metrics.width <= metrics.viewportWidth + 1, 'Unlock has no horizontal overflow');
     await page.screenshot({
-      path: resolve(`artifacts/hello-${viewport.width}x${viewport.height}.png`),
+      path: resolve(`artifacts/unlock-${viewport.width}x${viewport.height}.png`),
     });
+  }
+  if (mac) {
+    assert.equal(await page.locator('input[type=password]').count(), 0);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.getByRole('alert').filter({ hasText: 'cancelled' }).waitFor();
+    assert.equal(await page.getByRole('navigation').count(), 0);
+    await page.getByRole('button', { name: 'Try Touch ID again' }).click();
+    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+    await page.evaluate(() => {
+      localStorage.removeItem('fixture.biometry');
+      localStorage.setItem('fixture.recovery', '1');
+    });
+    await page.reload();
+    await page.getByText(/Biometrics are unavailable/).waitFor();
+    assert.equal(await page.locator('input[type=password]').count(), 0);
+    await page.getByRole('button', { name: 'Use recovery key' }).click();
+    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+    await page.evaluate(() => localStorage.setItem('fixture.biometry', 'Touch ID'));
+    await page.reload();
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    await page.getByRole('button', { name: 'Add fallback PIN' }).click();
+    await page.getByLabel('New fallback PIN', { exact: true }).fill('0099');
+    await page.getByLabel('Confirm fallback PIN', { exact: true }).fill('0099');
+    await page.getByRole('button', { name: 'Save unlock method' }).click();
+    await page.getByRole('dialog', { name: 'Device unlock' }).waitFor({ state: 'hidden' });
+    await cancelNextUnlock();
+    await page.getByLabel('Fallback PIN', { exact: true }).fill('9999');
+    await page.getByRole('button', { name: 'Unlock vault' }).click();
+    await page.getByRole('alert').filter({ hasText: 'Incorrect PIN' }).waitFor();
+    await page.getByLabel('Fallback PIN', { exact: true }).fill('0099');
+    await page.getByRole('button', { name: 'Unlock vault' }).click();
+    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    await page.getByRole('button', { name: 'Remove fallback PIN' }).click();
+    await page.getByRole('button', { name: 'Save unlock method' }).click();
+    await page.getByRole('dialog', { name: 'Device unlock' }).waitFor({ state: 'hidden' });
+    await cancelNextUnlock();
+    await page.getByRole('button', { name: 'Try Touch ID again' }).waitFor();
+    assert.equal(await pinInput('Fallback PIN').count(), 0);
+    for (const sensor of ['Face ID', 'Touch ID']) {
+      await page.evaluate((sensor) => {
+        localStorage.removeItem('vaultledger.disposable-fixture');
+        localStorage.setItem('fixture.biometry', sensor);
+      }, sensor);
+      await page.reload();
+      const submit = page.getByRole('button', { name: `Continue with ${sensor}` });
+      await submit.waitFor();
+      assert.equal(await page.locator('input[type=password]').count(), 0);
+      const sensorChoice = page.getByRole('button', { name: sensor, exact: true });
+      assert.equal(await sensorChoice.getAttribute('aria-pressed'), 'true');
+      await page.getByRole('button', { name: 'Vault PIN', exact: true }).click();
+      await pinInput('Vault PIN').fill('0023');
+      await pinToggle('Vault PIN').click();
+      await page.clock.fastForward(31000);
+      await pinToggle('Vault PIN').waitFor();
+      await sensorChoice.click();
+      assert.equal(await page.locator('input[type=password]').count(), 0);
+      await page.evaluate(() => localStorage.setItem('fixture.cancel', '1'));
+      await submit.click();
+      await page.getByRole('alert').filter({ hasText: 'cancelled' }).waitFor();
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem('vaultledger.disposable-fixture')),
+        null,
+      );
+      await page.evaluate(() => localStorage.removeItem('fixture.cancel'));
+      await submit.click();
+      await page.getByLabel('What should we call you?', { exact: true }).waitFor();
+      const before = await prompts();
+      await page.reload();
+      await page.getByLabel('What should we call you?', { exact: true }).waitFor();
+      assert.equal(await prompts(), before + 1, `Automatic ${sensor} without a fallback`);
+    }
+    for (const legacy of [false, true]) {
+      await page.evaluate((legacy) => {
+        localStorage.removeItem('vaultledger.disposable-fixture');
+        if (legacy) localStorage.setItem('fixture.legacy', '1');
+      }, legacy);
+      await page.reload();
+      await page.getByRole('button', { name: 'Restore a backup' }).click();
+      if (!legacy) {
+        await page.getByRole('button', { name: 'Add fallback PIN' }).click();
+        await page.getByLabel('Backup PIN', { exact: true }).fill('0042');
+        await page.getByLabel('Fallback PIN', { exact: true }).fill('0012');
+        await page.getByLabel('Confirm fallback PIN', { exact: true }).fill('0012');
+        await checkPinToggle('Backup PIN');
+        await checkPinToggle('Confirm fallback PIN');
+      }
+      await page.getByRole('button', { name: 'Choose backup file' }).click();
+      await page.getByLabel('What should we call you?', { exact: true }).waitFor();
+      if (!legacy) {
+        await page.evaluate(() => localStorage.removeItem('fixture.biometry'));
+        await page.reload();
+        await page.getByLabel('Fallback PIN', { exact: true }).fill('0012');
+        await page.getByRole('button', { name: 'Unlock vault' }).click();
+        await page.getByLabel('What should we call you?', { exact: true }).waitFor();
+        await page.evaluate(() => localStorage.setItem('fixture.biometry', 'Touch ID'));
+      }
+    }
   }
   await page.evaluate(() => localStorage.clear());
   assert.deepEqual(errors, []);
   console.log(
-    'Desktop UI passed: local setup, onboarding, provider logos, calculator, repeat and atomic bulk entry, edit/delete confirmations, PIN change, offline restart, drawer, lock warning and fixture cleanup.',
+    'Desktop UI passed: local setup, onboarding, provider logos, calculator, repeat and atomic bulk entry, edit/delete confirmations, PIN visibility, PIN change, automatic biometric unlock, onboarding and fallback, backup PINs, offline restart, drawer, lock warning and fixture cleanup.',
   );
 } catch (error) {
   if (page)

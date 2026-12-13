@@ -78,7 +78,11 @@
 }
 
 body {
-  padding-top: 40px;
+  --titlebar-height: 0px;
+}
+body:has(.desktop-titlebar) {
+  --titlebar-height: 40px;
+  padding-top: var(--titlebar-height);
 }
 .desktop-titlebar {
   position: fixed;
@@ -138,45 +142,135 @@ body {
   stroke-width: 1.6;
 }
 .app-shell {
-  min-height: calc(100svh - 40px);
+  min-height: calc(100svh - var(--titlebar-height));
 }
 .sidebar {
-  top: calc(40px + var(--gutter));
+  top: calc(var(--titlebar-height) + var(--gutter));
 }
 .app-main {
-  min-height: calc(100svh - 40px - 2 * var(--gutter));
+  min-height: calc(100svh - var(--titlebar-height) - 2 * var(--gutter));
 }
 @media (max-width: 1023px) {
   .app-main {
-    min-height: calc(100svh - 60px);
+    min-height: calc(100svh - var(--titlebar-height) - 20px);
   }
 }
-.auth-layout {
-  min-height: calc(100svh - 40px);
-}
-
+.auth-layout,
+.auth-content,
 .auth-story,
 .onboarding-shell {
-  min-height: calc(100svh - 40px);
+  min-height: calc(100svh - var(--titlebar-height));
 }
 
 .modal-overlay,
 .drawer-overlay {
-  top: 40px;
+  top: var(--titlebar-height);
 }
 .navigation-drawer {
-  top: 40px;
-  height: calc(100dvh - 40px);
+  top: var(--titlebar-height);
+  height: calc(100dvh - var(--titlebar-height));
 }
 .modal {
-  top: calc(50% + 20px);
-  max-height: calc(100svh - 72px);
-}
-
-.auth-content {
-  min-height: calc(100svh - 40px);
+  top: calc(50% + var(--titlebar-height) / 2);
+  max-height: calc(100svh - var(--titlebar-height) - 32px);
 }
 /* The scroll lock used by dialogs resets body padding; keep the title bar gap. */
 html body[data-scroll-locked] {
-  padding-top: 40px !important;
+  padding-top: var(--titlebar-height) !important;
+}
+
+.pin-input {
+  position: relative;
+}
+.pin-input > .input {
+  padding-inline-end: 48px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+}
+.pin-input > .input::-ms-reveal {
+  display: none;
+}
+.pin-visibility {
+  position: absolute;
+  inset-block: 3px;
+  inset-inline-end: 3px;
+  width: 38px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.pin-visibility:hover,
+.pin-visibility:focus-visible {
+  color: var(--text);
+  background: var(--surface-soft);
+}
+.pin-visibility:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.biometry-glyph {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 22px;
+  border-radius: 15px;
+  color: var(--lime-ink);
+  background: var(--lime);
+}
+.unlock-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.unlock-choices button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 52px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface);
+  padding: 10px 13px;
+  font-size: 0.875rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.unlock-choices button:hover {
+  background: var(--surface-soft);
+}
+.unlock-choices button[aria-pressed='true'] {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: currentColor;
+}
+.unlock-choices button[aria-pressed='true'] > svg:last-child {
+  margin-inline-start: auto;
+}
+@media (max-width: 440px) {
+  .unlock-choices button {
+    padding-inline: 9px;
+    gap: 6px;
+  }
+}
+
+.auth-form-panel .vault-access:has(.pin-input) {
+  gap: 14px;
+}
+@media (max-height: 680px) {
+  .auth-form-panel .vault-access {
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .auth-form-panel:has(.vault-access) h2 + .muted {
+    margin-bottom: 16px;
+  }
+  .auth-form-panel:has(.vault-access) > svg.vault-mark {
+    margin-bottom: 12px;
+  }
 }

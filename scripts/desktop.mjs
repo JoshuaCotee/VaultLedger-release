@@ -1,4 +1,4 @@
-import { resolve, dirname } from 'node:path';
+import { resolve, dirname, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
@@ -14,9 +14,13 @@ if (command === 'web-build' || command === 'dev-ui') {
     server.printUrls();
   }
 } else if (['build', 'dev'].includes(command)) {
+  const mac = process.platform === 'darwin';
+  if (!mac && process.platform !== 'win32')
+    throw new Error('Build the desktop app on macOS or Windows.');
   const home = homedir();
+  const cargoHome = process.env.CARGO_HOME || resolve(home, '.cargo');
   const privacyFlags = [
-    ...new Set([home, home.replaceAll('\\', '/'), root, root.replaceAll('\\', '/')]),
+    ...new Set([home, home.replaceAll('\\', '/'), cargoHome, root, root.replaceAll('\\', '/')]),
   ].map(
     (path) =>
       `--remap-path-prefix=${path}=${path === root || path === root.replaceAll('\\', '/') ? '/source' : '/build-home'}`,
@@ -28,8 +32,8 @@ if (command === 'web-build' || command === 'dev-ui') {
     process.execPath,
     [
       resolve(root, 'node_modules/@tauri-apps/cli/tauri.js'),
-      command === 'build' ? 'build' : 'dev',
-      ...(command === 'build' ? ['--bundles', 'nsis'] : []),
+      command,
+      ...(mac && command === 'build' ? ['--target', 'universal-apple-darwin'] : []),
     ],
     {
       cwd: resolve(root, 'desktop'),
@@ -37,7 +41,8 @@ if (command === 'web-build' || command === 'dev-ui') {
       env: {
         ...process.env,
         CARGO_ENCODED_RUSTFLAGS: encodedFlags,
-        PATH: `${process.env.USERPROFILE}/.cargo/bin;${process.env.PATH}`,
+        PATH: [resolve(cargoHome, 'bin'), process.env.PATH].join(delimiter),
+        ...(mac && { APPLE_SIGNING_IDENTITY: process.env.APPLE_SIGNING_IDENTITY || '-' }),
       },
     },
   );
@@ -49,8 +54,13 @@ if (command === 'web-build' || command === 'dev-ui') {
     process.exitCode = code === 0 ? 0 : code || 1;
     if (code === 0 && command === 'build') {
       try {
-        const { buildInstaller } = await import('./build-installer.mjs');
-        await buildInstaller(root);
+        if (mac) {
+          const { collectDmg } = await import('./macos.mjs');
+          await collectDmg(root);
+        } else {
+          const { buildInstaller } = await import('./build-installer.mjs');
+          await buildInstaller(root);
+        }
       } catch (error) {
         console.error(error.message);
         process.exitCode = 1;

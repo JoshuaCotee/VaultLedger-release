@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
 import { Download, Fingerprint, History, KeyRound, ShieldCheck, Volume2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { native, type StorageLocationInfo } from '@/lib/desktop/native';
+import { isMacOS, native, type StorageLocationInfo } from '@/lib/desktop/native';
 import { appVersion } from '@/lib/app-version';
 import { previewLockSound } from '@/hooks/use-vault-lock';
 import { useVault } from '../vault/context';
+import { FallbackToggle, PinField, validPin } from '../vault/pin-field';
+import type { LocalStatus } from '../vault/local-gate';
 import { PageHeader } from '../layout/page';
 import { Button } from '../ui/button';
 import { Checkbox, Field, Input, Modal, Select, Spinner } from '../ui/controls';
@@ -21,22 +23,21 @@ export function LocalSettings() {
     [idle, setIdle] = useState(localStorage.getItem('vaultledger.idle') || '10'),
     [sound, setSound] = useState(localStorage.getItem('vaultledger.lockSound') !== 'off'),
     [busy, setBusy] = useState(false),
+    [exporting, setExporting] = useState(false),
     [device, setDevice] = useState(false),
+    [unlock, setUnlock] = useState<LocalStatus>(),
     [location, setLocation] = useState(''),
     [history, setHistory] = useState<unknown[]>(),
     [historyOpen, setHistoryOpen] = useState(false);
   useEffect(() => {
+    if (isMacOS)
+      void native<LocalStatus>('local_status')
+        .then(setUnlock)
+        .catch(() => toast.error('Unable to check device unlock.'));
     void native<StorageLocationInfo>('storage_location_info').then((info) =>
       setLocation(info.directory),
     );
   }, []);
-  async function backup() {
-    try {
-      if (await native<boolean>('local_export_backup')) toast.success('Backup saved');
-    } catch (e) {
-      toast.error(String(e));
-    }
-  }
   return (
     <>
       <PageHeader title="Settings" />
@@ -153,10 +154,22 @@ export function LocalSettings() {
           <div className="management-row">
             <div>
               <strong>Device unlock</strong>
-              <p className="muted">Windows Hello or your vault PIN.</p>
+              <p className="muted">
+                {isMacOS
+                  ? unlock?.method === 'biometric'
+                    ? [unlock.biometry || 'Biometric unlock', unlock.fallbackPin && 'fallback PIN']
+                        .filter(Boolean)
+                        .join(' + ')
+                    : 'Vault PIN'
+                  : 'Windows Hello or your vault PIN.'}
+              </p>
             </div>
             <Button variant="secondary" size="small" onClick={() => setDevice(true)}>
-              <Fingerprint size={16} />
+              {isMacOS && unlock?.method !== 'biometric' ? (
+                <KeyRound size={16} />
+              ) : (
+                <Fingerprint size={16} />
+              )}
               Change
             </Button>
           </div>
@@ -177,9 +190,9 @@ export function LocalSettings() {
           <div className="management-row">
             <div>
               <strong>Encrypted backup</strong>
-              <p className="muted">Restore with your recovery key.</p>
+              <p className="muted">Restore with the backup PIN and recovery key.</p>
             </div>
-            <Button size="small" onClick={() => void backup()}>
+            <Button size="small" onClick={() => setExporting(true)}>
               <Download size={16} />
               Save backup
             </Button>
@@ -222,12 +235,22 @@ export function LocalSettings() {
             <p className="muted">Like your private little ledger?</p>
             <SupportButton />
             <DeveloperButton />
-            <p className="hint">VaultLedger {appVersion} · Windows</p>
+            <p className="hint">
+              VaultLedger {appVersion} · {isMacOS ? 'macOS' : 'Windows'}
+            </p>
           </div>
         </section>
       </div>
+      <Modal open={exporting} onOpenChange={setExporting} title="Save encrypted backup">
+        <BackupForm onClose={() => setExporting(false)} />
+      </Modal>
       <Modal open={device} onOpenChange={setDevice} title="Device unlock">
-        <DeviceForm onDone={() => setDevice(false)} />
+        <DeviceForm
+          onDone={(status) => {
+            setDevice(false);
+            if (status) setUnlock(status);
+          }}
+        />
       </Modal>
       <Modal open={historyOpen} onOpenChange={setHistoryOpen} title="Recent changes">
         <div className="audit-history">
@@ -259,42 +282,116 @@ export function LocalSettings() {
     </>
   );
 }
-function DeviceForm({ onDone }: { onDone: () => void }) {
+function BackupForm({ onClose }: { onClose: () => void }) {
+  const [pin, setPin] = useState(''),
+    [confirmation, setConfirmation] = useState(''),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!validPin(pin) || pin !== confirmation) {
+          setError('Enter matching 4–12 digit PINs.');
+          return;
+        }
+        setError('');
+        setBusy(true);
+        try {
+          if (await native<boolean>('local_export_backup', { backupPin: pin })) {
+            toast.success('Encrypted backup saved');
+            onClose();
+          }
+        } catch (e) {
+          setError(e instanceof Error ? e.message : 'Unable to save the backup.');
+        } finally {
+          setBusy(false);
+          setPin('');
+          setConfirmation('');
+        }
+      }}
+    >
+      <div className="modal-body form-stack">
+        <p className="muted">
+          To restore this .vlvault file in VaultLedger, you’ll need this PIN and your recovery key.
+          Keep the key separate from the backup.
+        </p>
+        <PinField
+          label="Backup PIN"
+          value={pin}
+          onChange={setPin}
+          hint="Use 4–12 digits. A longer PIN is harder to guess."
+        />
+        <PinField label="Confirm backup PIN" value={confirmation} onChange={setConfirmation} />
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <footer className="modal-footer">
+        <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
+          Cancel
+        </Button>
+        <Button disabled={busy}>
+          {busy ? <Spinner /> : <Download size={16} />}Save encrypted backup
+        </Button>
+      </footer>
+    </form>
+  );
+}
+function DeviceForm({ onDone }: { onDone: (status?: LocalStatus) => void }) {
   const [method, setMethod] = useState('pin'),
     [current, setCurrent] = useState(''),
+    [hadFallback, setHadFallback] = useState(false),
+    [fallback, setFallback] = useState(false),
+    [verifyPin, setVerifyPin] = useState(false),
     [recover, setRecover] = useState(false),
     [hello, setHello] = useState(false),
+    [biometry, setBiometry] = useState<LocalStatus['biometry']>(),
     [oldPin, setOldPin] = useState(''),
     [pin, setPin] = useState(''),
     [confirmation, setConfirmation] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   useEffect(() => {
-    void native<boolean>('hello_available').then(setHello);
-    void native<{ method: string }>('local_status').then((s) => {
-      setCurrent(s.method);
-      setMethod(s.method);
-    });
+    if (!isMacOS) void native<boolean>('hello_available').then(setHello);
+    void native<LocalStatus>('local_status')
+      .then((s) => {
+        setCurrent(s.method || 'pin');
+        setBiometry(s.biometry);
+        setHadFallback(!!s.fallbackPin);
+        setFallback(!!s.fallbackPin);
+        setVerifyPin(!!s.fallbackPin && !s.biometry);
+        setMethod(s.method === 'biometric' && !s.biometry ? 'pin' : s.method || 'pin');
+      })
+      .catch(() => setError('Unable to check device unlock.'));
   }, []);
+  const usePin = method === 'pin' || (method === 'biometric' && fallback);
+  function clearNewPin() {
+    setPin('');
+    setConfirmation('');
+    setError('');
+  }
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
         setError('');
-        if (method === 'pin' && (!/^\d{6,12}$/.test(pin) || pin !== confirmation)) {
-          setError('Enter matching 6–12 digit PINs.');
+        if (usePin && (!validPin(pin) || pin !== confirmation)) {
+          setError('Enter matching 4–12 digit PINs.');
           return;
         }
         setBusy(true);
         try {
           await native('local_change_device', {
             method,
-            pin: method === 'pin' ? pin : null,
-            oldPin: oldPin || null,
+            pin: usePin ? pin : null,
+            oldPin: !recover && (current === 'pin' || verifyPin) ? oldPin : null,
             recoveryKey: recover,
           });
           toast.success('Device unlock updated');
-          onDone();
+          onDone(await native<LocalStatus>('local_status'));
         } catch (e) {
           setError(String(e));
         } finally {
@@ -306,53 +403,89 @@ function DeviceForm({ onDone }: { onDone: () => void }) {
       }}
     >
       <div className="modal-body form-stack">
-        <Field label="Unlock with">
-          <Select value={method} onChange={(e) => setMethod(e.target.value)}>
-            <option value="pin">Vault PIN</option>
-            {hello && <option value="hello">Windows Hello</option>}
-          </Select>
-        </Field>
-        {current === 'pin' && !recover && (
-          <Field label="Current PIN">
-            <Input
-              type="password"
-              inputMode="numeric"
-              autoComplete="off"
-              value={oldPin}
-              onChange={(e) => setOldPin(e.target.value)}
-              required
-            />
+        {(!isMacOS || biometry) && (
+          <Field label="Unlock with">
+            <Select
+              value={method}
+              disabled={busy}
+              onChange={(e) => {
+                clearNewPin();
+                setMethod(e.target.value);
+              }}
+            >
+              <option value="pin">Vault PIN</option>
+              {biometry && <option value="biometric">{biometry}</option>}
+              {hello && <option value="hello">Windows Hello</option>}
+            </Select>
           </Field>
         )}
-        <Button type="button" variant="secondary" onClick={() => setRecover(!recover)}>
+        {current === 'biometric' && !recover && !verifyPin && (
+          <p className="hint">
+            {biometry
+              ? `Confirm with ${biometry} to change how you unlock this vault.`
+              : 'Use your recovery key to change device unlock.'}
+          </p>
+        )}
+        {hadFallback && !recover && biometry && (
+          <FallbackToggle
+            open={verifyPin}
+            label={verifyPin ? `Verify with ${biometry}` : 'Verify with fallback PIN'}
+            disabled={busy}
+            onToggle={() => {
+              setOldPin('');
+              setVerifyPin(!verifyPin);
+            }}
+          />
+        )}
+        {(current === 'pin' || verifyPin) && !recover && (
+          <PinField
+            label={verifyPin ? 'Current fallback PIN' : 'Current PIN'}
+            value={oldPin}
+            onChange={setOldPin}
+          />
+        )}
+        <Button
+          type="button"
+          disabled={busy}
+          variant="secondary"
+          onClick={() => {
+            setOldPin('');
+            setRecover(!recover);
+          }}
+        >
           <KeyRound size={16} />
           {recover ? 'Use current unlock' : 'Use recovery key'}
         </Button>
         {recover && <p className="hint">Choose your recovery key when you save.</p>}
-        {method === 'pin' && (
+        {method === 'biometric' && (
+          <FallbackToggle
+            open={fallback}
+            disabled={busy}
+            label={fallback ? 'Remove fallback PIN' : 'Add fallback PIN'}
+            onToggle={() => {
+              clearNewPin();
+              setFallback(!fallback);
+            }}
+          />
+        )}
+        {hadFallback && method === 'biometric' && !fallback && (
+          <p className="hint">Saving will remove your current fallback PIN.</p>
+        )}
+        {usePin && (
           <>
-            <Field label="New PIN">
-              <Input
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={12}
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-                required
-              />
-            </Field>
-            <Field label="Confirm PIN">
-              <Input
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={12}
-                value={confirmation}
-                onChange={(e) => setConfirmation(e.target.value.replace(/\D/g, ''))}
-                required
-              />
-            </Field>
+            <PinField
+              key={method}
+              label={method === 'biometric' ? 'New fallback PIN' : 'New PIN'}
+              value={pin}
+              onChange={setPin}
+              hint="Use 4–12 digits."
+            />
+            <PinField
+              key={`confirm-${method}`}
+              label={method === 'biometric' ? 'Confirm fallback PIN' : 'Confirm PIN'}
+              value={confirmation}
+              onChange={setConfirmation}
+            />
           </>
         )}
         {error && (
@@ -362,10 +495,21 @@ function DeviceForm({ onDone }: { onDone: () => void }) {
         )}
       </div>
       <footer className="modal-footer">
-        <Button type="button" variant="secondary" onClick={onDone}>
+        <Button type="button" variant="secondary" onClick={() => onDone()}>
           Cancel
         </Button>
-        <Button disabled={busy}>
+        <Button
+          disabled={
+            busy ||
+            !current ||
+            (current === 'biometric' && !recover && !biometry && !verifyPin) ||
+            (current === 'biometric' &&
+              method === 'biometric' &&
+              !recover &&
+              !hadFallback &&
+              !fallback)
+          }
+        >
           {busy ? <Spinner /> : <KeyRound size={16} />}Save unlock method
         </Button>
       </footer>

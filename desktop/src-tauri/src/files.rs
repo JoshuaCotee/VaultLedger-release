@@ -16,9 +16,14 @@ pub fn read_bounded(path: &Path, limit: usize) -> Result<Zeroizing<Vec<u8>>, Str
     Ok(bytes)
 }
 pub fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options
         .open(path)
         .map_err(|_| "Choose a new filename. Existing files were not changed.")?;
     file.write_all(bytes)

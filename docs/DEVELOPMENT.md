@@ -1,6 +1,16 @@
 # Build and development
 
-Requires Windows 10/11 x64, Node.js 22, Rust's MSVC toolchain, Visual Studio C++ build tools and WebView2. No cloud account or environment variables are needed for the local application.
+Both platforms use Node.js 22 and stable Rust. No cloud account or environment variables are needed for the local application.
+
+## macOS
+
+Follow the [Mac guide](macos.md) to install the build tools and generate the universal DMG. Use `npm run desktop:dev` for a native development window. Run `npx playwright-core install webkit` before the desktop UI test. The Rust build script compiles the Swift Secure Enclave bridge for each target using the macOS SDK. PIN mode uses Keychain. The tests create unique temporary Keychain items and remove them at teardown.
+
+The WebKit fixture checks sensor availability, opt-in from an existing PIN, automatic prompts on launch and return, cancellation, manual locking, recovery, per-field PIN visibility, fallback PIN changes and encrypted backup forms. On a Mac with enrolled biometrics the native suite also checks that the Secure Enclave rejects a silent key operation. To check successful biometric approval manually, use a disposable vault, approve setup, save the recovery key and restart the app. Cancel once, confirm the vault stays locked, then approve and verify the records.
+
+## Windows
+
+Requires Windows 10/11 x64, Rust's MSVC toolchain, Visual Studio C++ build tools and WebView2.
 
 ```powershell
 npm ci
@@ -28,15 +38,17 @@ cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml --lib
 npm run build
 ```
 
-The UI test uses a separate disposable entry, mocked native storage and real frontend encryption/forms; it never reaches an owner's vault. Native tests exercise actual post-quantum encryption, DPAPI, PIN derivation, persistence, tamper rejection and portable backup restore. Browser cryptography mocks do not substitute for those native checks.
+The UI test uses a disposable entry, mocked native storage and real frontend encryption and forms. It never reaches an owner's vault. Native tests exercise post-quantum encryption, Windows DPAPI or macOS Keychain protection, PIN derivation, persistence, tamper rejection and portable backup restore.
 
-The desktop title bar provides window controls and dragging within the app. UI checks cover first-launch and Windows Hello overflow at desktop and narrow window sizes. Installer acceptance also checks folder selection/cancel, update retry, visible progress, installed version and launch.
+Windows uses a custom title bar for dragging and window controls. UI checks cover first launch and unlock at desktop and narrow window sizes in Edge on Windows and WebKit on macOS. Windows installer acceptance also checks folder selection, cancellation, update retry, visible progress, installed version and launch.
 
 ## Layout
 
 - `desktop/src/main.tsx`: local app composition and navigation.
 - `desktop/src-tauri/src/local_vault.rs`: encrypted SQLite snapshots, device key wrapping and atomic writes.
-- `post_quantum.rs`: ML-KEM/HKDF/AES envelope; `local_commands.rs`: bounded native file/verification commands.
+- `post_quantum.rs` implements the ML-KEM/HKDF/AES envelope.
+- `backup.rs` encrypts new backups and restores both PIN-protected and legacy files.
+- `local_commands.rs` handles bounded file reads and verification.
 - `src/lib/local`: local document validation and record repository.
 - `src/lib/ledger`: schemas, exact amounts, calculator, batch validation, currencies and account providers.
 - `src/components`: reusable controls and feature views.
@@ -46,4 +58,4 @@ The application has no cloud database dependencies, environment credentials or s
 
 Never distribute device storage, recovery keys or QA artifacts. Repository visibility is not changed by the build.
 
-The Windows identifier is `app.vaultledger.public`; the displayed application name is VaultLedger. Release builds remap local source paths so developer home folders are not embedded in distributed binaries.
+The application identifier is `app.vaultledger.public` and the displayed name is VaultLedger. Release builds remap local source paths so developer home folders are not embedded in distributed binaries.

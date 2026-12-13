@@ -23,6 +23,7 @@ import { useVault } from '../vault/context';
 import { SupportModal, DeveloperButton } from '../support/support-modal';
 import { balance, displayMoney } from '@/lib/ledger/calculate';
 import { handOffSearch } from '@/lib/search-handoff';
+import { isMacOS } from '@/lib/desktop/native';
 import { TopbarSlot } from './topbar-slot';
 import { VaultMark } from '../brand/vault-mark';
 import { PersonViewProvider } from './person-view';
@@ -81,7 +82,7 @@ function WorkspaceSearch() {
           if (e.key === 'Escape') e.currentTarget.blur();
         }}
       />
-      <kbd>Ctrl K</kbd>
+      <kbd>{isMacOS ? '⌘ K' : 'Ctrl K'}</kbd>
     </form>
   );
 }
@@ -228,7 +229,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="avatar">{name ? initials(name) : 'VL'}</span>
               <div>
                 <strong>{name || 'Your vault'}</strong>
-                <span>Stored on this PC</span>
+                <span>{isMacOS ? 'Stored on this Mac' : 'Stored on this PC'}</span>
               </div>
               {lock(
                 <button

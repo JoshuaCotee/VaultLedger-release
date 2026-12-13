@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { FolderOpen, HardDrive } from 'lucide-react';
-import { native, type StorageLocationInfo } from '@/lib/desktop/native';
+import { isMacOS, native, type StorageLocationInfo } from '@/lib/desktop/native';
 import { AuthFrame } from '../auth/auth-frame';
 import { Button } from '../ui/button';
 import { Spinner } from '../ui/controls';
@@ -23,7 +23,7 @@ export function StorageSetup({
       const next = await native<StorageLocationInfo | null>(command);
       if (next) onReady(next);
     } catch (e) {
-      setError(typeof e === 'string' ? e : 'Unable to open the selected folder.');
+      setError(e instanceof Error ? e.message : 'Unable to open the selected folder.');
     } finally {
       setBusy(false);
     }
@@ -42,7 +42,13 @@ export function StorageSetup({
       <div className="storage-location-preview">
         <HardDrive size={19} />
         <div>
-          <span>{info.configured ? 'Your saved data folder' : 'Windows default folder'}</span>
+          <span>
+            {info.configured
+              ? 'Your saved data folder'
+              : isMacOS
+                ? 'Default folder on this Mac'
+                : 'Windows default folder'}
+          </span>
           <code>{info.directory.replace(/^\\\\\?\\/, '')}</code>
         </div>
       </div>
@@ -61,7 +67,7 @@ export function StorageSetup({
               disabled={busy}
               onClick={() => void choose('storage_initialize_default')}
             >
-              Use Windows default
+              {isMacOS ? 'Use default folder' : 'Use Windows default'}
             </Button>
           </>
         )}

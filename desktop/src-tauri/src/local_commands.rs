@@ -1,13 +1,10 @@
 use crate::{
-    DeviceData, DeviceState,
-    local_vault::{LocalVault, Status},
-    platform, post_quantum,
+    DeviceData, DeviceState, backup, crypto,
+    local_vault::{Enrollment, LocalVault, Status},
+    post_quantum,
     storage::CacheRead,
 };
-use base64::{
-    Engine,
-    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
-};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde_json::{Value, json};
 use tauri::State;
 use zeroize::Zeroizing;
@@ -73,19 +70,61 @@ fn save_recovery(owner: &str, material: &[u8]) -> Result<(), String> {
     ));
     crate::files::write_new(&path, bytes.as_bytes())
 }
-fn validate_unlock(method: &str, pin: Option<&str>) -> Result<(), String> {
-    if method == "hello" {
-        return Ok(());
+async fn enroll(
+    _window: &tauri::WebviewWindow,
+    method: &str,
+    pin: Option<String>,
+) -> Result<Enrollment, String> {
+    match method {
+        #[cfg(windows)]
+        "hello" => {
+            hello(_window).await?;
+            Ok(Enrollment::Hello)
+        }
+        #[cfg(target_os = "macos")]
+        "biometric" => {
+            if let Some(pin) = &pin {
+                crypto::validate_pin(pin)?;
+            }
+            let key = crate::platform::biometrics::BiometricKey::enroll().await?;
+            Ok(Enrollment::Biometric(key, pin))
+        }
+        "pin" => {
+            let pin = pin.ok_or("Enter a vault PIN.")?;
+            crypto::validate_pin(&pin)?;
+            Ok(Enrollment::Pin(pin))
+        }
+        _ => Err("This unlock method is unavailable on this device.".into()),
     }
-    if method != "pin"
-        || !pin.is_some_and(|value| {
-            (6..=12).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_digit())
-        })
-    {
-        return Err("Use Windows Hello or a 6–12 digit PIN.".into());
-    }
-    Ok(())
 }
+
+#[cfg(target_os = "macos")]
+async fn biometric_material(state: &State<'_, DeviceState>) -> Result<Zeroizing<Vec<u8>>, String> {
+    // Do not hold the vault mutex while macOS is waiting for the user.
+    let (record, profile) = {
+        let mut data = state
+            .0
+            .lock()
+            .map_err(|_| "Device storage is unavailable.")?;
+        let vault = local(&mut data)?;
+        (
+            vault.device_bytes()?,
+            vault.profile()?.ok_or("Create a vault first.")?,
+        )
+    };
+    let material = crate::platform::biometrics::open(record.clone(), profile.owner).await?;
+    let mut data = state
+        .0
+        .lock()
+        .map_err(|_| "Device storage is unavailable.")?;
+    if local(&mut data)?.device_bytes()? != record
+        || post_quantum::fingerprint(&material) != profile.fingerprint
+    {
+        return Err("Device unlock changed. Try again.".into());
+    }
+    Ok(material)
+}
+
 fn recovery() -> Result<(String, Zeroizing<Vec<u8>>), String> {
     let path = rfd::FileDialog::new()
         .set_title("Choose your VaultLedger recovery key")
@@ -117,16 +156,10 @@ fn recovery() -> Result<(String, Zeroizing<Vec<u8>>), String> {
     }
     Ok((owner, material))
 }
+#[cfg(windows)]
 async fn hello(window: &tauri::WebviewWindow) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        let hwnd = window.hwnd().map_err(|_| "Unable to open Windows Hello.")?;
-        platform::verify_hello(hwnd.0 as usize).await
-    }
-    #[cfg(not(windows))]
-    {
-        Err("Windows Hello is unavailable.".into())
-    }
+    let hwnd = window.hwnd().map_err(|_| "Unable to open Windows Hello.")?;
+    crate::platform::verify_hello(hwnd.0 as usize).await
 }
 fn empty(owner: &str) -> Value {
     json!({"version":2,"owner":owner,"records":{"accounts":[],"transactions":[],"audits":[]},"preferences":null,"archives":[]})
@@ -146,12 +179,7 @@ pub async fn local_create(
     method: String,
     pin: Option<String>,
 ) -> Result<Value, String> {
-    validate_unlock(&method, pin.as_deref())?;
-    if method == "hello" {
-        hello(&window).await?;
-    } else if method != "pin" || pin.is_none() {
-        return Err("Choose Windows Hello or a PIN.").map_err(Into::into);
-    }
+    let enrollment = enroll(&window, &method, pin).await?;
     let owner = uuid::Uuid::new_v4().to_string();
     let material = post_quantum::random::<96>()?;
     save_recovery(&owner, material.as_ref())?;
@@ -163,7 +191,7 @@ pub async fn local_create(
         owner.clone(),
         Zeroizing::new(material.to_vec()),
         empty(&owner),
-        if method == "pin" { pin } else { None },
+        enrollment,
     )?;
     Ok(json!({"owner":owner,"master":master}))
 }
@@ -174,18 +202,47 @@ pub async fn local_unlock(
     method: String,
     pin: Option<String>,
 ) -> Result<String, String> {
+    #[cfg(not(windows))]
+    let _ = &window;
+    #[cfg(windows)]
     if method == "hello" {
         hello(&window).await?;
+    }
+    #[cfg(target_os = "macos")]
+    if method == "pin_to_biometric" {
+        let pending = {
+            let mut data = state
+                .0
+                .lock()
+                .map_err(|_| "Device storage is unavailable.")?;
+            local(&mut data)?.begin_biometric_setup(pin.ok_or("Enter your vault PIN.")?)?
+        };
+        let key = crate::platform::biometrics::BiometricKey::enroll().await?;
+        let mut data = state
+            .0
+            .lock()
+            .map_err(|_| "Device storage is unavailable.")?;
+        return local(&mut data)?.finish_biometric_setup(pending, key);
+    }
+    #[cfg(target_os = "macos")]
+    if method == "biometric" {
+        let material = biometric_material(&state).await?;
+        let mut data = state
+            .0
+            .lock()
+            .map_err(|_| "Device storage is unavailable.")?;
+        return local(&mut data)?.unlock_recovery(material);
     }
     let mut data = state
         .0
         .lock()
         .map_err(|_| "Device storage is unavailable.")?;
     let vault = local(&mut data)?;
-    if method == "hello" {
-        vault.unlock_hello_after_verification()
-    } else {
-        vault.unlock_pin(pin.ok_or("Enter your PIN.")?)
+    match method.as_str() {
+        #[cfg(windows)]
+        "hello" => vault.unlock_hello_after_verification(),
+        "pin" => vault.unlock_pin(pin.ok_or("Enter your PIN.")?),
+        _ => Err("This unlock method is unavailable on this device.".into()),
     }
 }
 #[tauri::command]
@@ -220,24 +277,26 @@ pub fn local_write(
     local(&mut data)?.write(revision, payload)
 }
 #[tauri::command]
-pub fn local_export_backup(state: State<'_, DeviceState>) -> Result<bool, String> {
+pub async fn local_export_backup(
+    state: State<'_, DeviceState>,
+    backup_pin: String,
+) -> Result<bool, String> {
     let backup = {
+        let pin = Zeroizing::new(backup_pin);
         let mut data = state
             .0
             .lock()
             .map_err(|_| "Device storage is unavailable.")?;
-        local(&mut data)?.encrypted_backup()?
+        local(&mut data)?.encrypted_backup(&pin)?
     };
     let Some(path) = rfd::FileDialog::new()
         .set_file_name("VaultLedger-Backup.vlvault")
+        .add_filter("VaultLedger backup", &["vlvault"])
         .save_file()
     else {
         return Ok(false);
     };
-    crate::files::write_new(
-        &path,
-        &serde_json::to_vec(&backup).map_err(|_| "Unable to export backup.")?,
-    )?;
+    crate::files::write_new(&path, &backup)?;
     Ok(true)
 }
 #[tauri::command]
@@ -259,47 +318,29 @@ pub async fn local_restore_backup(
     state: State<'_, DeviceState>,
     method: String,
     pin: Option<String>,
+    backup_pin: Option<String>,
 ) -> Result<Value, String> {
-    validate_unlock(&method, pin.as_deref())?;
-    if method == "hello" {
-        hello(&window).await?;
-    } else if method != "pin" || pin.is_none() {
-        return Err("Choose device unlock.").map_err(Into::into);
-    }
+    let backup_pin = backup_pin.map(Zeroizing::new);
     let path = rfd::FileDialog::new()
         .add_filter("VaultLedger backup", &["vlvault"])
         .pick_file()
         .ok_or("No backup selected.")?;
-    let backup = file_json(&path, 180 * 1024 * 1024)?;
-    if backup["format"] != "vaultledger-local-backup" || backup["version"] != 2 {
-        return Err("Unsupported backup.").map_err(Into::into);
-    }
+    let bytes = crate::files::read_bounded(&path, 180 * 1024 * 1024)?;
     let (owner, material) = recovery()?;
-    if backup["owner"] != owner || backup["fingerprint"] != post_quantum::fingerprint(&material) {
-        return Err("Backup and recovery key do not match.").map_err(Into::into);
-    }
-    let key = post_quantum::PostQuantumKey::from_seed(&material[32..])?;
-    let encrypted = STANDARD
-        .decode(backup["encrypted"].as_str().ok_or("Invalid backup.")?)
-        .map_err(|_| "Invalid backup.")?;
-    let plain = key.open(
-        &encrypted,
-        format!("vaultledger/local/v2/{owner}").as_bytes(),
+    let snapshot = backup::restore(
+        &bytes,
+        &owner,
+        &material,
+        backup_pin.as_ref().map(|p| p.as_str()),
     )?;
-    let snapshot: Value = serde_json::from_slice(&plain).map_err(|_| "Invalid backup.")?;
-    if snapshot["owner"] != owner {
-        return Err("Backup owner mismatch.").map_err(Into::into);
-    }
+    drop(bytes);
+    drop(backup_pin);
+    let enrollment = enroll(&window, &method, pin).await?;
     let mut data = state
         .0
         .lock()
         .map_err(|_| "Device storage is unavailable.")?;
-    let master = local(&mut data)?.create(
-        owner.clone(),
-        material,
-        snapshot,
-        if method == "pin" { pin } else { None },
-    )?;
+    let master = local(&mut data)?.create(owner.clone(), material, snapshot, enrollment)?;
     Ok(json!({"owner":owner,"master":master}))
 }
 #[tauri::command]
@@ -311,43 +352,69 @@ pub async fn local_change_device(
     old_pin: Option<String>,
     recovery_key: Option<bool>,
 ) -> Result<(), String> {
-    validate_unlock(&method, pin.as_deref())?;
     let current = {
         let mut data = state
             .0
             .lock()
             .map_err(|_| "Device storage is unavailable.")?;
-        local(&mut data)?.status()?.method
+        let vault = local(&mut data)?;
+        vault.require_unlocked()?;
+        vault.status()?.method.ok_or("Create a vault first.")?
     };
-    let recovered = recovery_key == Some(true);
-    if recovered {
+    if recovery_key == Some(true) {
         let (owner, material) = recovery()?;
         let mut data = state
             .0
             .lock()
             .map_err(|_| "Device storage is unavailable.")?;
-        let vault = local(&mut data)?;
-        if vault.profile()?.ok_or("Create a vault first.")?.owner != owner {
+        let profile = local(&mut data)?
+            .profile()?
+            .ok_or("Create a vault first.")?;
+        if profile.owner != owner || post_quantum::fingerprint(&material) != profile.fingerprint {
             return Err("This key belongs to another vault.".into());
         }
-        vault.unlock_recovery(material)?;
-    } else if current.as_deref() == Some("pin") {
-        let mut data = state
-            .0
-            .lock()
-            .map_err(|_| "Device storage is unavailable.")?;
-        local(&mut data)?.unlock_pin(old_pin.ok_or("Enter your current PIN.")?)?;
+    } else {
+        match current.as_str() {
+            "pin" => {
+                let mut data = state
+                    .0
+                    .lock()
+                    .map_err(|_| "Device storage is unavailable.")?;
+                local(&mut data)?.unlock_pin(old_pin.ok_or("Enter your current PIN.")?)?;
+            }
+            #[cfg(windows)]
+            "hello" => {
+                if method != "hello" {
+                    hello(&window).await?;
+                }
+            }
+            #[cfg(target_os = "macos")]
+            "biometric" => {
+                if let Some(current_pin) = old_pin {
+                    let mut data = state
+                        .0
+                        .lock()
+                        .map_err(|_| "Device storage is unavailable.")?;
+                    local(&mut data)?.unlock_pin(current_pin)?;
+                } else {
+                    biometric_material(&state).await?;
+                    if method == "biometric" {
+                        // Keep the existing enclave key when only the fallback changes.
+                        let mut data = state
+                            .0
+                            .lock()
+                            .map_err(|_| "Device storage is unavailable.")?;
+                        return local(&mut data)?.set_fallback(pin);
+                    }
+                }
+            }
+            _ => return Err("Use your recovery key to change device unlock.".into()),
+        }
     }
-    if (!recovered && current.as_deref() == Some("hello")) || method == "hello" {
-        hello(&window).await?;
-    }
+    let enrollment = enroll(&window, &method, pin).await?;
     let mut data = state
         .0
         .lock()
         .map_err(|_| "Device storage is unavailable.")?;
-    local(&mut data)?.set_device(if method == "pin" {
-        Some(pin.ok_or("Enter a new PIN.")?)
-    } else {
-        None
-    })
+    local(&mut data)?.set_device(enrollment)
 }

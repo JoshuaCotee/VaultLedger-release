@@ -1,4 +1,5 @@
 import { VaultMark } from '../brand/vault-mark';
+import { isMacOS } from '@/lib/desktop/native';
 import { LockKeyhole, Fingerprint, ShieldCheck } from 'lucide-react';
 /** The VaultLedger mark: a vault door on a lime tile, with the name beside it. */
 export function Logo({ compact = false }: { compact?: boolean }) {
@@ -41,8 +42,10 @@ export function SetupSteps({ step }: { step: number }) {
 export function AuthFrame({
   children,
   step,
+  unlockLabel,
 }: {
   children: React.ReactNode;
+  unlockLabel?: string;
   /** The first-run step this screen is, if it is part of setup. */
   step?: number;
 }) {
@@ -64,7 +67,8 @@ export function AuthFrame({
               <ShieldCheck size={16} /> Post-quantum encrypted
             </span>
             <span>
-              <Fingerprint size={16} /> PIN or Windows Hello
+              <Fingerprint size={16} />{' '}
+              {isMacOS ? unlockLabel || 'Device unlock' : 'PIN or Windows Hello'}
             </span>
           </div>
         </div>

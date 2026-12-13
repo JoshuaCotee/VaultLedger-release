@@ -1,6 +1,6 @@
 # Security model
 
-VaultLedger is a local Windows ledger. It requires no online account and makes no cloud authentication, database or synchronization requests. The optional website provides downloads, with no indexing requested. Search-engine directives are not access controls.
+VaultLedger is a local ledger for Windows and macOS. It requires no online account and makes no cloud authentication, database or synchronization requests. The optional website provides downloads, with no indexing requested. Search-engine directives are not access controls.
 
 ## Vault encryption
 
@@ -12,15 +12,29 @@ Inner account, transaction, preference and audit records use AES-256-GCM envelop
 
 ## Device unlock
 
-Windows DPAPI binds the device wrapper to the current Windows account. PIN mode additionally encrypts the 96-byte material using Argon2id (64 MiB, three passes, one lane), a random salt and a DPAPI-protected random pepper. Failed PIN counts and cooldowns persist across restarts; ten failures disable PIN unlock until recovery. Windows Hello uses Windows' own consent verifier before unwrapping its DPAPI record. It is an OS verification gate, not a claim that the vault key is hardware sealed or that the application can withstand a compromised Windows account.
+Windows DPAPI binds the device wrapper to the current Windows account. Windows Hello uses the system consent verifier before unlocking the vault.
+
+On macOS, biometric setup creates a Secure Enclave P-256 key with the [current biometric enrollment](https://developer.apple.com/documentation/security/secaccesscontrolcreateflags/biometrycurrentset) access policy. The private key operation requires system approval. A fresh authentication context is used for each request. VaultLedger stores the opaque key reference, a one-use peer's public key and an AES-256-GCM encrypted copy of the 96-byte vault material. P-256 key agreement and HKDF-SHA256 derive the wrapping key. The vault owner is authenticated as associated data. The app receives no fingerprint or face data. This device wrapper uses classical key agreement, separate from the ML-KEM snapshot format.
+
+A failed biometric check leaves the vault locked. An optional fallback PIN adds an independent, Keychain-protected wrapper for the same vault material. Either method can unlock the device. Updating the PIN failure count preserves the biometric wrapper. Without a fallback, lost biometric access requires the recovery key.
+
+For PIN unlock on macOS, VaultLedger generates a random 32-byte key and stores it in the user's default Keychain under service `app.vaultledger.public` and account `device-key-v1`. AES-256-GCM protects the device record with this key. Opening an existing vault never creates a replacement key. The recovery key can authorize a new PIN if the Keychain item is lost.
+
+On both platforms, a 4–12 digit PIN protects the device wrapper. PIN mode encrypts the 96-byte vault material with AES-256-GCM. Argon2id derives the key from the PIN, a random salt and a random pepper using 64 MiB, three passes and one lane. The device wrapper protects the pepper. Failed PIN counts and cooldowns persist across restarts. Ten failures disable PIN unlock. A user can reset the PIN after recovery or biometric verification.
 
 The ML-KEM seed stays in Rust and is zeroized on lock/drop. Only the AES record key enters the WebView while unlocked, as a non-extractable WebCrypto key after import. JavaScript strings and garbage-collected copies cannot be guaranteed erased immediately. Lock clears visible records and native key state; it does not defend against malware already reading the process.
 
-Changing a PIN requires the existing PIN; changing from/to Hello also requires Windows verification as applicable. Recovery can reopen the vault and permits restoring the backup on another Windows account. The recovery key is intentionally portable secret material: protect it separately from backups.
+Changing device unlock requires authentication with an existing method or the recovery key. Switching to Windows Hello also requires Windows verification.
 
 ## Backups and statements
 
-`.vlvault` backups contain the encrypted snapshot and a public fingerprint. Recovery `.key` files contain the AES key and ML-KEM private seed. Statement `.vlshare` files use independent random ML-KEM keys and a separate `.vlkey`; they exclude account bank details. Holders of both files can read and redistribute the statement indefinitely. There is no remote expiration or revocation for saved files.
+New `.vlvault` backups contain a `VLBK3` header, a fresh 16-byte salt and an AES-256-GCM envelope over the entire `VLPQ2` snapshot. The header is authenticated as associated data. No public owner ID or fingerprint is needed. Argon2id uses the 4–12 digit backup PIN and all 96 bytes of the vault's recovery material, with the same parameters as device PIN mode. Restoration authenticates both layers and verifies the snapshot owner before creating a vault. The file reveals its format and approximate size.
+
+Keep the recovery `.key` file private. It contains the AES key and ML-KEM private seed. The encrypted backup alone cannot verify PIN guesses. Someone with both files can try PINs offline, so prefer a longer PIN. The backup PIN is independent of device unlock and cannot be reset on a saved file. If forgotten, create another backup from an unlocked vault. Earlier version 2 backups still restore with their original recovery key and expose an owner ID and fingerprint. Updating the app leaves these older files unchanged.
+
+Encryption restricts access to holders of the necessary secrets. A compatible implementation with those secrets can also decrypt a file.
+
+Statement `.vlshare` files use independent random ML-KEM keys and a separate `.vlkey`; they exclude account bank details. Holders of both files can read and redistribute the statement indefinitely. There is no remote expiration or revocation for saved files.
 
 ## CSV and compatibility
 
@@ -30,6 +44,6 @@ New installations start with an empty vault. The application does not search oth
 
 ## Boundaries
 
-This protects data at rest under stated key-management assumptions. It does not protect a compromised or unlocked computer, exposed recovery keys, screenshots, or copies already delivered to a recipient. The installer is unsigned. Public source code helps review; secrecy of algorithms is not a security boundary.
+This protects data at rest under stated key-management assumptions. It does not protect a compromised or unlocked computer, exposed recovery keys, screenshots, or copies already delivered to a recipient. The Windows installer is unsigned. Local Mac builds use ad hoc signing by default and lack Apple notarization.
 
 NIST's [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) standardizes ML-KEM. Its [post-quantum guidance](https://csrc.nist.gov/Projects/post-quantum-cryptography/faqs) is not a blanket law requiring every private app to replace symmetric encryption. Row-level security is database authorization and is not an encryption algorithm.

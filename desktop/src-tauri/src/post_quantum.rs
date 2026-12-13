@@ -54,7 +54,7 @@ fn derive(shared: &[u8], ciphertext: &[u8], context: &[u8]) -> Result<Zeroizing<
 }
 pub fn random<const N: usize>() -> Result<Zeroizing<[u8; N]>, String> {
     let mut bytes = Zeroizing::new([0u8; N]);
-    getrandom::fill(bytes.as_mut()).map_err(|_| "Windows could not generate a secure key.")?;
+    getrandom::fill(bytes.as_mut()).map_err(|_| "Unable to generate a secure key.")?;
     Ok(bytes)
 }
 pub fn fingerprint(material: &[u8]) -> String {

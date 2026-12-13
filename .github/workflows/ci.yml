@@ -24,6 +24,28 @@ jobs:
         run: |
           $check = Start-Process -FilePath "$PWD/artifacts/VaultLedger-Windows-x64-Setup.exe" -ArgumentList '--verify' -WindowStyle Hidden -Wait -PassThru
           if ($check.ExitCode -ne 0) { throw 'Installer verification failed.' }
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: npm ci
+      - run: npm run desktop:ui
+      - run: cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml --lib
+      - run: npx playwright-core install webkit
+      - run: npm run test:desktop-ui
+      - run: npm run desktop:build
+      - run: npm run check:public -- desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/VaultLedger.app/Contents/MacOS/vaultledger
+      - run: cd artifacts && shasum -a 256 -c VaultLedger-macOS-Universal.dmg.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VaultLedger-macOS-Universal
+          path: artifacts/VaultLedger-macOS-Universal.dmg*
+          if-no-files-found: error
   application:
     runs-on: ubuntu-latest
     steps:

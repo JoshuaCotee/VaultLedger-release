@@ -16,7 +16,7 @@ import { StorageSetup } from '../../src/components/desktop/storage-setup';
 import { AuthFrame } from '../../src/components/auth/auth-frame';
 import { Spinner } from '../../src/components/ui/controls';
 import { Button } from '../../src/components/ui/button';
-import { native, type StorageLocationInfo } from '../../src/lib/desktop/native';
+import { isMacOS, native, type StorageLocationInfo } from '../../src/lib/desktop/native';
 import '@fontsource-variable/geist';
 import '@fontsource/instrument-serif/latin-400.css';
 import '../../src/app/globals.css';
@@ -30,6 +30,7 @@ function Workspace() {
   const [status, setStatus] = useState<LocalStatus>(),
     [key, setKey] = useState<CryptoKey | null>(null),
     [owner, setOwner] = useState(''),
+    [relocked, setRelocked] = useState(false),
     [error, setError] = useState('');
   const read = useCallback(async () => {
     try {
@@ -43,6 +44,8 @@ function Workspace() {
   }, [read]);
   const lock = useCallback(() => {
     setKey(null);
+    setRelocked(true);
+    setStatus(undefined);
     void read();
   }, [read]);
   if (error)
@@ -72,6 +75,7 @@ function Workspace() {
     return (
       <LocalGate
         status={status}
+        relocked={relocked}
         onOpen={(id, value) => {
           setOwner(id);
           setKey(value);
@@ -153,7 +157,7 @@ function Application() {
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider nonce="">
     <HashRouter>
-      <TitleBar />
+      {!isMacOS && <TitleBar />}
       <Application />
     </HashRouter>
   </ThemeProvider>,

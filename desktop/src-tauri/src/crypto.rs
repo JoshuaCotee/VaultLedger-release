@@ -43,10 +43,14 @@ pub fn open(key: &[u8], encrypted: &[u8], context: &[u8]) -> Result<Zeroizing<Ve
                 .into()
         })
 }
-pub fn pin_key(pin: &str, pepper: &[u8], salt: &[u8]) -> Result<Zeroizing<[u8; 32]>, String> {
-    if !(6..=12).contains(&pin.len()) || !pin.bytes().all(|b| b.is_ascii_digit()) {
-        return Err("Use a PIN containing 6–12 digits.".into());
+pub fn validate_pin(pin: &str) -> Result<(), String> {
+    if !(4..=12).contains(&pin.len()) || !pin.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("Use a PIN containing 4–12 digits.".into());
     }
+    Ok(())
+}
+pub fn pin_key(pin: &str, pepper: &[u8], salt: &[u8]) -> Result<Zeroizing<[u8; 32]>, String> {
+    validate_pin(pin)?;
     let mut input = Zeroizing::new(pin.as_bytes().to_vec());
     input.extend_from_slice(pepper);
     let params = argon2::Params::new(65536, 3, 1, Some(32))
@@ -77,6 +81,15 @@ mod tests {
         changed[20] ^= 1;
         assert!(open(&key, &changed, b"owner-a").is_err());
         assert!(open(&[9; 32], &a, b"owner-a").is_err());
+    }
+    #[test]
+    fn pin_requires_four_to_twelve_ascii_digits() {
+        for pin in ["0000", "000012345678"] {
+            assert!(validate_pin(pin).is_ok());
+        }
+        for pin in ["", "123", "1234567890123", "00xa", "１２３４"] {
+            assert!(validate_pin(pin).is_err());
+        }
     }
     #[test]
     fn pin_derivation_is_salted_and_peppered() {

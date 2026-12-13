@@ -1,4 +1,12 @@
+#[cfg(not(target_os = "macos"))]
 use zeroize::Zeroizing;
+
+#[cfg(target_os = "macos")]
+pub mod biometrics;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+pub use macos::{protect, unprotect};
 
 #[cfg(windows)]
 pub fn protect(data: &[u8]) -> Result<Vec<u8>, String> {
@@ -59,13 +67,13 @@ pub fn unprotect(data: &[u8]) -> Result<Zeroizing<Vec<u8>>, String> {
         Ok(bytes)
     }
 }
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn protect(_: &[u8]) -> Result<Vec<u8>, String> {
-    Err("Windows account protection is required.".into())
+    Err("Device protection is unavailable on this platform.".into())
 }
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn unprotect(_: &[u8]) -> Result<Zeroizing<Vec<u8>>, String> {
-    Err("Windows account protection is required.".into())
+    Err("Device protection is unavailable on this platform.".into())
 }
 
 #[cfg(windows)]
@@ -107,8 +115,4 @@ pub async fn verify_hello(hwnd: usize) -> Result<(), String> {
         Ok(UserConsentVerificationResult::Verified) => Ok(()),
         _ => Err("Windows Hello verification was cancelled or unsuccessful.".into()),
     }
-}
-#[cfg(not(windows))]
-pub async fn verify_hello(_: usize) -> Result<(), String> {
-    Err("Windows Hello is not available.".into())
 }

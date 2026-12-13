@@ -1,4 +1,4 @@
-// Renders the app icon SVGs into every PNG and ICO the Windows build uses.
+// Render the shared app artwork for Windows and macOS.
 // Sizes of 32px and below use the simplified artwork so they stay crisp.
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -52,4 +52,36 @@ frames.forEach((png, i) => {
   offset += png.length;
 });
 await writeFile(resolve(dir, 'icon.ico'), Buffer.concat([header, ...frames]));
+
+// ICNS stores PNG frames with a four-character type and a big-endian length.
+function chunk(type, bytes) {
+  const header = Buffer.alloc(8);
+  header.write(type, 'ascii');
+  header.writeUInt32BE(bytes.length + header.length, 4);
+  return Buffer.concat([header, bytes]);
+}
+const macFrames = [];
+for (const [type, size] of Object.entries({
+  icp4: 16,
+  icp5: 32,
+  icp6: 64,
+  ic07: 128,
+  ic08: 256,
+  ic09: 512,
+  ic10: 1024,
+  ic11: 32,
+  ic12: 64,
+  ic13: 256,
+  ic14: 512,
+})) {
+  // Leave room around the tile to match the other icons in the Dock.
+  const padding = Math.round(size * 0.07);
+  const tile = await render(size - 2 * padding);
+  const png = await sharp(tile)
+    .extend({ top: padding, bottom: padding, left: padding, right: padding, background: '#0000' })
+    .png()
+    .toBuffer();
+  macFrames.push(chunk(type, png));
+}
+await writeFile(resolve(dir, 'icon.icns'), chunk('icns', Buffer.concat(macFrames)));
 console.log('Icons written to', dir);

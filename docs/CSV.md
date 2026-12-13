@@ -42,4 +42,4 @@ Choose **Export**, select an account and click **Export transactions**, then con
 
 CSV files are readable. They exclude bank details, account opening balances, preferences and encryption keys. Keep them private. Text that could be interpreted as a spreadsheet formula receives a protective apostrophe; VaultLedger removes its own protective prefix when importing.
 
-For a complete encrypted copy, use **Settings → Save backup** and keep the recovery key separately. CSV is for transaction exchange; an encrypted backup is for full-vault recovery.
+For a complete encrypted copy, choose **Settings → Save backup**. On macOS, set a 4–12 digit PIN for the `.vlvault` file. Keep the matching recovery key separate from the backup.

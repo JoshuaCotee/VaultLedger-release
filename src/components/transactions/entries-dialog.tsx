@@ -7,6 +7,7 @@ import type { Account, Transaction, TransactionData } from '@/lib/ledger/model';
 import { transactionSchema } from '@/lib/ledger/model';
 import { decimalMoney, parseMoney } from '@/lib/ledger/calculate';
 import { pasteRows } from '@/lib/ledger/batch';
+import { isMacOS } from '@/lib/desktop/native';
 import { iouFor } from '@/lib/ledger/iou';
 import {
   entryPerson,
@@ -302,7 +303,13 @@ function EntriesSheet({ start, onClose }: { start: EntriesStart; onClose: () => 
         if (!open) onClose();
       }}
       title={title}
-      description={editing ? undefined : 'Enter adds a row. Ctrl+Enter saves.'}
+      description={
+        editing
+          ? undefined
+          : isMacOS
+            ? 'Return adds a row. ⌘+Return saves.'
+            : 'Enter adds a row. Ctrl+Enter saves.'
+      }
       wide
       confirmDiscard={dirty}
     >

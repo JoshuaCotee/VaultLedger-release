@@ -1,3 +1,4 @@
+mod backup;
 mod crypto;
 mod files;
 mod local_commands;
@@ -102,11 +103,13 @@ pub fn run() {
             }
         }))
         .setup(|app| {
-            let mut location = location::Location::load(
-                app.path().app_local_data_dir()?,
-                app.path().app_config_dir()?,
-            )
-            .map_err(std::io::Error::other)?;
+            let default_directory = app.path().app_local_data_dir()?;
+            // Keep the vault separate from macOS WebKit and application state.
+            #[cfg(target_os = "macos")]
+            let default_directory = default_directory.join("VaultLedger Data");
+            let mut location =
+                location::Location::load(default_directory, app.path().app_config_dir()?)
+                    .map_err(std::io::Error::other)?;
             let local = location.open();
             app.manage(DeviceState(Mutex::new(DeviceData { location, local })));
             tauri::WebviewWindowBuilder::new(
@@ -115,7 +118,7 @@ pub fn run() {
                 tauri::WebviewUrl::App("index.html".into()),
             )
             .title("VaultLedger")
-            .decorations(false)
+            .decorations(cfg!(target_os = "macos"))
             .inner_size(1320.0, 900.0)
             .min_inner_size(400.0, 600.0)
             .center()

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Check, Code2, Coffee, Copy, ExternalLink } from 'lucide-react';
 import { support } from '@/lib/support';
+import { isMacOS } from '@/lib/desktop/native';
 import { Button } from '../ui/button';
 import { Modal } from '../ui/controls';
 export function SupportModal({
@@ -20,7 +21,7 @@ export function SupportModal({
       setCopied(code);
     } catch {
       setCopied('');
-      setError('Select the address and press Ctrl+C to copy.');
+      setError(`Select the address and press ${isMacOS ? '⌘+C' : 'Ctrl+C'} to copy.`);
     }
   }
   return (

@@ -5,6 +5,7 @@ const root = resolve(import.meta.dirname, '..');
 export default defineConfig({
   root: resolve(root, 'desktop'),
   plugins: [react()],
+  define: { __VAULTLEDGER_MACOS__: process.platform === 'darwin' },
   clearScreen: false,
   resolve: {
     alias: [
