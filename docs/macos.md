@@ -2,9 +2,7 @@
 
 The universal disk image supports Apple silicon and Intel Macs running macOS 13 or later.
 
-[Download the macOS installer](https://github.com/JoshuaCotee/VaultLedger-release/releases/download/v1.1.0/VaultLedger-macOS-Universal.dmg) and [its SHA-256 checksum](https://github.com/JoshuaCotee/VaultLedger-release/releases/download/v1.1.0/VaultLedger-macOS-Universal.dmg.sha256). The 1.1.0 Mac build is ad hoc signed and has no Apple notarization. macOS may block the download from opening.
-
-To verify the download, open Terminal in the folder containing both files and run `shasum -a 256 -c VaultLedger-macOS-Universal.dmg.sha256`.
+[Download the macOS installer](https://github.com/JoshuaCotee/VaultLedger-release/releases/download/v1.1.0/VaultLedger-macOS-Universal.dmg). The 1.1.0 Mac build is ad hoc signed and has no Apple notarization. macOS may block the download from opening.
 
 ## Build the disk image
 
@@ -14,11 +12,9 @@ Install Node.js 22, Xcode Command Line Tools and stable Rust with rustup. Run th
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 npm ci
 npm run desktop:build
-cd artifacts
-shasum -a 256 -c VaultLedger-macOS-Universal.dmg.sha256
 ```
 
-The build verifies the app signature, checks both CPU architectures and verifies the disk image before copying it to `artifacts/`. The macOS CI job also saves the DMG and its checksum as a workflow artifact.
+The build verifies the app signature, checks both CPU architectures and verifies the disk image before copying it to `artifacts/VaultLedger-macOS-Universal.dmg`.
 
 Local builds use ad hoc signing by default. macOS may block a downloaded copy. For a public release, follow [Tauri's macOS signing and notarization guide](https://v2.tauri.app/distribute/sign/macos/) and set `APPLE_SIGNING_IDENTITY` to your Developer ID Application identity. Keep credentials outside the repository.
 
@@ -50,7 +46,7 @@ To change or remove a fallback PIN, open **Settings → Device unlock → Change
 
 Choose **Settings → Save backup** and enter a 4–12 digit backup PIN twice. The resulting `.vlvault` file is encrypted. Keep the recovery key separate and remember the PIN for each file. Changing your device PIN leaves existing backup PINs unchanged.
 
-To restore on a fresh installation of VaultLedger with backup PIN support, choose **Restore a backup**. Enter the backup PIN, select how to unlock this device, then choose the backup file and its matching recovery key. For older backups made without a PIN, leave the backup PIN blank. The original Windows 1.1.0 installer predates backup PINs. Its backups can be restored on Mac, but that Windows build cannot open the new Mac backups. The SQLite file alone cannot transfer your device unlock.
+On a fresh installation, choose **Restore a backup**. Enter the backup PIN, select how to unlock this device, then choose the backup file and its matching recovery key. If you created the backup without a PIN, leave that field blank. The SQLite file alone cannot transfer your device unlock.
 
 For a readable copy of transactions, select **CSV import / export** in **All entries**. Anyone with the CSV can read it.
 

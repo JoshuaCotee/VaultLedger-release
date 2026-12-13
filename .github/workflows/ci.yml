@@ -40,11 +40,11 @@ jobs:
       - run: npm run test:desktop-ui
       - run: npm run desktop:build
       - run: npm run check:public -- desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/VaultLedger.app/Contents/MacOS/vaultledger
-      - run: cd artifacts && shasum -a 256 -c VaultLedger-macOS-Universal.dmg.sha256
+      - run: cmp desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*_universal.dmg artifacts/VaultLedger-macOS-Universal.dmg
       - uses: actions/upload-artifact@v7
         with:
           name: VaultLedger-macOS-Universal
-          path: artifacts/VaultLedger-macOS-Universal.dmg*
+          path: artifacts/VaultLedger-macOS-Universal.dmg
           if-no-files-found: error
   application:
     runs-on: ubuntu-latest

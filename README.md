@@ -49,15 +49,15 @@
 
 ## Install
 
-On **macOS 13 or later**, open `VaultLedger-macOS-Universal.dmg` and drag VaultLedger into Applications. The image supports Apple silicon and Intel. This build uses an ad hoc signature and lacks Apple notarization, so macOS may block it. See the [Mac guide](docs/macos.md) for verification and recovery instructions.
+On **macOS 13 or later**, open `VaultLedger-macOS-Universal.dmg` and drag VaultLedger into Applications. The image supports Apple silicon and Intel. This build uses an ad hoc signature and lacks Apple notarization, so macOS may block it. See the [Mac guide](docs/macos.md) for setup and recovery instructions.
 
-On **Windows 10/11 x64**, [download the installer](https://github.com/JoshuaCotee/VaultLedger-release/releases/latest/download/VaultLedger-Windows-x64-Setup.exe) and run it. The installer is unsigned, so Windows may ask you to confirm. A checksum is on the [release page](https://github.com/JoshuaCotee/VaultLedger-release/releases/latest).
+On **Windows 10/11 x64**, [download the installer](https://github.com/JoshuaCotee/VaultLedger-release/releases/latest/download/VaultLedger-Windows-x64-Setup.exe) and run it. The installer is unsigned, so Windows may ask you to confirm.
 
 Choose a folder or drive for your data, set up device unlock and save the recovery key somewhere safe. Then add yourself, the people whose money you keep and your accounts.
 
 ## Backups and sharing
 
-- Choose **Settings → Save backup** and store the recovery key separately. The Mac release also requires a 4–12 digit backup PIN. The original Windows 1.1.0 installer can’t restore the new PIN-protected format.
+- Choose **Settings → Save backup** and store the recovery key separately. On Mac, enter a 4–12 digit backup PIN.
 - **CSV import / export** makes a readable copy of transactions. Treat that file as private.
 - **Share files** saves an encrypted statement for one account and date range, plus a separate key to send another way.
 - More in the [Windows guide](docs/windows.md), [Mac guide](docs/macos.md) and [CSV guide](docs/CSV.md).

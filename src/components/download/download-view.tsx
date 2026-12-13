@@ -25,7 +25,7 @@ export function DownloadView() {
             target="_blank"
             rel="noreferrer"
           >
-            View releases and file checksums
+            View releases
           </a>
         </Button>
         <p className="hint">Windows 10/11 · 64-bit · Version 1.1.0</p>
