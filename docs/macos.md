@@ -2,7 +2,7 @@
 
 The universal disk image supports Apple silicon and Intel Macs running macOS 13 or later.
 
-[Download the macOS installer](https://github.com/JoshuaCotee/VaultLedger-release/releases/download/v1.1.0/VaultLedger-macOS-Universal.dmg). The 1.1.0 Mac build is ad hoc signed and has no Apple notarization. macOS may block the download from opening.
+[Download the macOS installer](https://github.com/JoshuaCotee/VaultLedger-release/releases/download/v1.1.0/VaultLedger-macOS-Universal.dmg). The official release is signed with Developer ID and notarized by Apple.
 
 ## Build the disk image
 

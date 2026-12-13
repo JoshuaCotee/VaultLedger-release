@@ -49,7 +49,7 @@
 
 ## Install
 
-On **macOS 13 or later**, open `VaultLedger-macOS-Universal.dmg` and drag VaultLedger into Applications. The image supports Apple silicon and Intel. This build uses an ad hoc signature and lacks Apple notarization, so macOS may block it. See the [Mac guide](docs/macos.md) for setup and recovery instructions.
+On **macOS 13 or later**, open `VaultLedger-macOS-Universal.dmg` and drag VaultLedger into Applications. The installer is signed with Developer ID and notarized by Apple. It supports Apple silicon and Intel Macs. See the [Mac guide](docs/macos.md) for setup and recovery instructions.
 
 On **Windows 10/11 x64**, [download the installer](https://github.com/JoshuaCotee/VaultLedger-release/releases/latest/download/VaultLedger-Windows-x64-Setup.exe) and run it. The installer is unsigned, so Windows may ask you to confirm.
 
